@@ -4,5 +4,6 @@ export const MOD={
  manto1:{n:'Manto de Uma Cauda',power:1,b:{atk:1e5,def:1e5,hp:1e5,ag:1e5,ck:1e5},vel:2,react:2},
  kyu:{n:'Modo Kurama V2',power:3,b:{atk:6e5,def:6e5,hp:6e5,ag:6e5,ck:7e5},t:8,vel:6,react:6},
  adam:{n:'Punho Adamantino',b:{atk:3e5},up:{ck:5000}},
- sel1:{n:'Selo Amaldiçoado Nv.1',b:{atk:5e4,def:5e4,ag:5e4,ck:5e4},vel:1,up:{hp:1500,ck:1500}}};
+ sel1:{n:'Selo Amaldiçoado Nv.1',b:{atk:5e4,def:5e4,ag:5e4,ck:5e4},vel:1,up:{hp:1500,ck:1500}},
+ forca:{n:'Força Sobre-Humana',b:{atk:5e4,def:5e4},up:{ck:1000}}};
 export const SUS=[0,{n:'Costela',d:25e4,a:2e5,ck:5000,up:{hp:1000,ck:1000}},{n:'Esqueleto',d:45e4,a:45e4,ck:15000,up:{hp:2000,ck:2000}},{n:'Parcialmente Completo',d:75e4,a:75e4,ck:20000,up:{hp:5000,ck:5000}},{n:'Corpo Completo',d:85e4,a:85e4,ck:25000,up:{hp:7000,ck:7000}},{n:'Corpo Completo c/ Armadura',d:1e6,a:1e6,ck:30000,up:{hp:9000,ck:9000}}];

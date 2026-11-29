@@ -5,8 +5,9 @@ import {S,log,cst} from './rules.js';
 export function setMode(f,id,on){const b=MOD[id].b,s=on?1:-1;
  for(const k in b){f.mx[k]+=s*b[k];if(k!='atk'&&k!='def'){if(on)f.cur[k]+=b[k];else f.cur[k]=Math.min(f.cur[k],f.mx[k])}}
  if(on)f.on[id]=MOD[id].t||99;else delete f.on[id]}
-export function off(f,id){if(MOD[id])setMode(f,id,0);else if(id=='sus')f.sus=0;else delete f.on[id]}
+export function off(f,id){if(MOD[id])setMode(f,id,0);else if(id=='sus')f.sus=0;else{delete f.on[id];if(id=='mang'&&f.sus)f.sus=0}}
 export function act(f,t,o){if(t.grp&&f.on[t.id]){setMode(f,t.id,0);log(0,`${f.n} desativa ${t.n}.`);return}
+ if(t.t=='flag'&&(t.ocular||t.sensorLevel)&&f.on[t.id]){off(f,t.id);log(0,`${f.n} desativa ${t.n}.`);return}
  for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
  f.use[t.id]=(f.use[t.id]||0)+1;
  if(t.t=='equip'){f.on.kunai=99;log(0,`${f.n} empunha uma Kunai. Agilidade −${t.ag}.`)}
@@ -14,10 +15,13 @@ export function act(f,t,o){if(t.grp&&f.on[t.id]){setMode(f,t.id,0);log(0,`${f.n}
  else if(t.t=='sus'){f.sus=t.s;log(0,`${f.n} ativa ${t.n}.${t.chatDesc||t.desc?' '+(t.chatDesc||t.desc):''}`)}
  else if(t.t=='mode'){setMode(f,t.id,1);log(0,`${f.n} ativa ${t.n}.${t.chatDesc||t.desc?' '+(t.chatDesc||t.desc):''}`)}
  else if(t.t=='flag'){f.on[t.id]=t.turns||99;log(0,`${f.n} ativa ${t.n}.${t.chatDesc||t.desc?' '+(t.chatDesc||t.desc):''}`)}
+ else if(t.t=='guard')log(0,`${f.n} usa ${t.n} como defesa reativa neste golpe.`)
+ else if(t.t=='restore'){for(const k in t.restore)f.cur[k]=Math.min(f.mx[k],f.cur[k]+t.restore[k]);log(0,`${f.n} usa ${t.n} e restaura ${Object.entries(t.restore).map(([k,v])=>`${k.toUpperCase()} ${cst(f,{[k]:v},k).toLocaleString('pt-BR')}`).join(' e ')} (sem superar os máximos).`)}
+ else if(t.t=='massacre'){const count=o.cloneCount;o.cloneCount=0;log(0,`${f.n} dispara Massacre instantaneamente; ${count} Clone${count==1?'':'s'} das Sombras com DEF ${o.cloneDef.toLocaleString('pt-BR')} são dissipados. (1/1 uso)`)}
  else if(t.t=='koto'){f.on.koto=99;o.koto=1;o.kmark=1;f.kn=1;log(0,`${f.n} prende ${o.n} no Kotoamatsukami! ${o.n} não poderá atacar no próximo turno.`)}}
 export function upkeep(f){const l=[];for(const id in f.on){const u=MOD[id]?MOD[id].up:FLAG[id]&&FLAG[id].up;if(u)l.push([id,u,MOD[id]?MOD[id].n:FLAG[id].n])}
  if(f.sus)l.push(['sus',SUS[f.sus].up,'Susanoo']);
- for(const[id,u,n]of l){const hp=(u.hp||0)*(f.key=='itachi'&&(id=='mang'||id=='sus')?2:1);if((hp&&f.cur.hp<=hp)||(u.ck&&f.cur.ck<=u.ck)){off(f,id);if(id=='prev')f.cd.prev=3;log(0,`${n} de ${f.n} se desfaz por falta de recursos.`)}
+ for(const[id,u,n]of l){const hp=u.hp||0;if((hp&&f.cur.hp<=hp)||(u.ck&&f.cur.ck<=u.ck)){off(f,id);if(id=='prev')f.cd.prev=3;log(0,`${n} de ${f.n} se desfaz por falta de recursos.`)}
   else{f.cur.hp-=hp;if(u.ck)f.cur.ck-=u.ck}}
 }
 export function tick(){const G=S.G;for(const f of G.P){for(const id in f.on)if(f.on[id]<99){if(--f.on[id]<=0){off(f,id);log(0,`${FLAG[id]?.n||MOD[id]?.n||id} de ${f.n} terminou.`)}}
