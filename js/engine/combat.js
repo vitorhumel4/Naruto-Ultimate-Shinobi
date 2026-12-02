@@ -1,8 +1,17 @@
 // Ataques, escapes, defesas reativas e reações
 import {CH} from '../data/characters.js';
 import {MOD,SUS} from '../data/shared/modes.js';
-import {S,log,val,fmt,defOf,velOf,reactionOf,escList,cst,cooldownOf,chk,why,canPerceive,loseEye} from './rules.js';
+import {S,log,val,fmt,defOf,velOf,reactionOf,escList,cst,cooldownOf,chk,why,canPerceive,canSense,loseEye} from './rules.js';
 import {act,off} from './effects.js';
+import {elementsOf,compareElementalPower,isCompletelyImmune,nonImmuneElements} from './elements.js';
+function elementalImmunities(f){const immune=new Set(CH[f.key].immuneElements||[]);for(const k in f.on)for(const e of MOD[k]?.immuneElements||[])immune.add(e);for(const e of SUS[f.sus]?.immuneElements||[])immune.add(e);return[...immune]}
+function activeExternalShield(f){return CH[f.key].T.find(t=>t.persistentDefense&&t.defenseLayer=='external'&&f.on[t.id])}
+function adjustedPowers(at,t,defense){const attackElements=nonImmuneElements(elementsOf(t),[]),relation=compareElementalPower(attackElements,elementsOf(defense));return{attack:at*relation.attackFactor,defense:(defense.guardDef||0)*relation.defenseFactor,relation:relation.relation}}
+export function estimateDamage(o,at,t={}){const elements=elementsOf(t),immune=elementalImmunities(o);if(isCompletelyImmune(elements,immune))return 0;const usable=nonImmuneElements(elements,immune);let power=at;
+ if(!t.ignoreExternal){const shield=activeExternalShield(o);if(shield){const adjusted=adjustedPowers(power,{...t,elements:usable},shield);if(adjusted.attack<=adjusted.defense)return 0;power=adjusted.attack}}
+ if(t.directHp){if(t.ignoreExternal)return power;if(o.sus)return power>SUS[o.sus].d?power:0;return power}
+ if(t.passDef&&!o.sus)return power;
+ return power>defOf(o)?power:0}
 export function escOpts(f,o,t){const r=[],a=val(t.atk,f)+(t.fis?f.mx.atk:0),cost=Math.max(1000,Math.round(a*.03)),agc=Math.max(2000,Math.round(a*.03));
  if(o.on.surprised||!canPerceive(f,o,t))return r;
  const speed=t.speed||1,canReact=reactionOf(o)>=speed;
@@ -17,24 +26,26 @@ export function escOpts(f,o,t){const r=[],a=val(t.atk,f)+(t.fis?f.mx.atk:0),cost
   if(e=='ev'){if(canReact&&o.cur.ag>agc)r.push({n:'Evasiva',cost:0,ag:agc,kind:'escape'})}
   else if(e=='cint'){if(canReact&&t.tg<=15&&o.cur.ck>cost)r.push({n:'Cintilação',cost,kind:'escape'})}
   else if(e=='kaw'){if(canReact&&t.tg>=10&&(o.use.kaw||0)<5&&o.cur.ck>500)r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'})}
-  else if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(o.key=='shisui'?1:0);if(canReact&&velOf(o)>=need)r.push({n:'Velocidade '+e.slice(1),cost:0,kind:'escape'})}
+  else if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(o.key=='shisui'?1:0);if(canReact&&velOf(o)>=need&&(!t.requiresSensorForEscape||canSense(o,t.escapeSensorLevel||1)))r.push({n:'Velocidade '+e.slice(1),cost:0,kind:'escape'})}
  }
  if(t.tg>=10&&(o.use.kaw||0)<5&&o.cur.ck>500&&canReact&&!r.some(x=>x.n=='Kawarimi'))r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'});
  if(!t.genjutsu&&canReact&&o.on.kunai&&t.weapon&&t.ranged&&o.cur.ag>500)r.push({n:'Bloqueio da Kunai',cost:0,ag:500,kind:'block',desc:'Bloqueia apenas armamentos comuns arremessados, como Kunai e Shuriken.'});
  if(!t.genjutsu||t.susanooDefense)r.push(...defenseOpts(o,f,a,t));return r}
-function defenseOpts(o,f,at,t){const r=[],list=CH[o.key].T,speed=t.speed||1,canReact=reactionOf(o)>=speed;
+function defenseOpts(o,f,at,t){const r=[],list=CH[o.key].T,speed=t.speed||1,canReact=reactionOf(o)>=speed,threat=estimateDamage(o,at,t)>0;
  for(const q of list){const active=Object.keys(o.on).filter(k=>MOD[k]&&CH[o.key].T.some(x=>x.id==k&&x.grp));
   if(q.t=='mode'&&q.grp){if(o.on[q.id]||active.some(k=>(MOD[k].power||0)>=(MOD[q.id].power||0)))continue}
   else if(why(o,f,q))continue;
   if(reactionOf(o)<speed)continue;
-  if(q.t=='guard'){if(at>defOf(o)&&defOf(o)+q.guardDef>=at&&!why(o,f,q))r.push({n:'Defender com '+q.n,cost:0,kind:'guard',tech:q});continue}
-  if(q.t=='sus'){const d=SUS[q.s].d;if((t.susanooDefense&&q.s>=4)||(at>defOf(o)&&d>=at))r.push({n:'Defender com '+q.n,cost:0,kind:'defense',tech:q,againstIzanami:!!(t.izanami&&q.s>=4)})}
-  const b=MOD[q.id]?.b;if(q.t=='mode'&&o.key=='naruto'&&b?.def){const nd=o.mx.def+b.def,nh=o.cur.hp+(b.hp||0);if(at>defOf(o)&&(nd>=at||nh>at))r.push({n:'Ativar '+q.n+' para defender',cost:0,kind:'defense',tech:q})}
-  if(q.id=='yata'&&at>defOf(o)&&t.frontal!==false)r.push({n:'Ativar Espelho de Yata',kind:'yata-activate',tech:q,cost:cst(o,q,'ck')+cst(o,q,'ag'),desc:'Ativação e empunhadura custam CK 20.000 + AG 20.000; anula o golpe frontal.'});
+  if(q.t=='guard'){if(q.persistentDefense){if(o.on[q.id])continue;if(q.defenseLayer=='external'){const p=adjustedPowers(at,t,q);if(threat&&p.attack<=p.defense)r.push({n:'Ativar '+q.n,cost:0,kind:'guard',tech:q})}else if(!t.directHp&&!t.piercesBodyArmor&&at>defOf(o)&&defOf(o)+q.guardDef>=at)r.push({n:'Ativar '+q.n,cost:0,kind:'guard',tech:q});continue}
+   if(q.defenseLayer=='external'){const p=adjustedPowers(at,t,q);if(threat&&p.attack<=p.defense)r.push({n:'Defender com '+q.n,cost:0,kind:'guard',tech:q});continue}
+   if(!t.directHp&&!t.piercesBodyArmor&&at>defOf(o)&&defOf(o)+q.guardDef>=at&&!why(o,f,q))r.push({n:'Defender com '+q.n,cost:0,kind:'guard',tech:q});continue}
+  if(q.t=='sus'){const d=SUS[q.s].d;if((t.susanooDefense&&q.s>=4)||(threat&&d>=at))r.push({n:'Defender com '+q.n,cost:0,kind:'defense',tech:q,againstIzanami:!!(t.izanami&&q.s>=4)})}
+  const b=MOD[q.id]?.b;if(q.t=='mode'&&o.key=='naruto'&&b?.def&&threat){const nd=o.mx.def+b.def,nh=o.cur.hp+(b.hp||0);if((!t.directHp&&nd>=at)||nh>at)r.push({n:'Ativar '+q.n+' para defender',cost:0,kind:'defense',tech:q})}
+  if(q.id=='yata'&&threat&&t.frontal!==false)r.push({n:'Ativar Espelho de Yata',kind:'yata-activate',tech:q,cost:cst(o,q,'ck')+cst(o,q,'ag'),desc:'Ativação e empunhadura custam CK 20.000 + AG 20.000; anula o golpe frontal.'});
  }
  if(canReact&&o.on.yata&&t.frontal!==false)r.push({n:'Bloquear com Espelho de Yata',kind:'yata',desc:'Anula ataques frontais enquanto o escudo está ativo.'});return r}
 export function attack(f,o,t){const G=S.G;for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
- const supplementary=!!(t.genjutsu||(!t.genjutsu&&t.controlledTurns));if(t.genjutsu)f.genjutsuUsed=1;else if(!supplementary)f.atk=1;
+ const supplementary=!!(t.genjutsu||t.supplementary);if(t.genjutsu)f.genjutsuUsed=1;else if(!supplementary)f.atk=1;
  f.use[t.id]=(f.use[t.id]||0)+1;const cd=cooldownOf(t);if(cd)f.cd[t.id]=cd+1;
  if(t.id=='kunaiThrow')delete f.on.kunai;
  const consumedSide=t.eyeSide||(t.consumesEye==='nextAvailable'?(f.eyes.left?'left':f.eyes.right?'right':null):null);if(t.consumesEye&&consumedSide&&loseEye(f,consumedSide,!!(t.mangPower||t.mg)))log(0,`${f.n} perde os poderes do olho ${consumedSide} durante o restante desta luta.`);
@@ -49,16 +60,21 @@ export function attack(f,o,t){const G=S.G;for(const k of['ck','ag','hp'])if(t[k]
   const targets=Math.max(1,t.maxTargets||1),clones=clonesResolved?0:Math.min(defender.cloneCount,targets);
   if(clones){defender.cloneCount-=clones;log(0,`${defender.n}: ${clones} Clone${clones>1?'s':''} das Sombras ${clones>1?'recebem':'recebe'} o efeito e desaparecem. Restam ${defender.cloneCount}.`)}
   if(clones>=targets){log(0,`${t.n} foi interceptada pelos clones.`);return}
+  const attackElements=elementsOf(t),immune=elementalImmunities(defender);if(isCompletelyImmune(attackElements,immune)){log(0,`${defender.n} é imune a todas as naturezas elementais de ${t.n}; nenhum componente causa dano.`);return}
   if(t.blindTurns){defender.on.blinded=t.blindTurns;log(0,`${defender.n} tem a visão/sensoriamento prejudicado por ${t.blindTurns} turnos.`);return}
   if(t.genjutsu){if(!t.specificGenjutsuEscapes&&!t.noDojutsuEscape&&((t.visual&&defender.on.hearing)||defender.on.shar||defender.on.mang||defender.on.rinnegan)){log(0,`${defender.n} evita o Genjutsu com seu sensor ou Doujutsu.`);return}
    if(t.izanami){defender.izanamiTrapped=true;defender.izanamiLosses=0;log(0,`${defender.n} é preso no loop do Izanami. O loop não causa dano nem o protege; no início de cada turno, rola d8 para tentar se libertar.`);return}
    if(t.controlledTurns){defender.controlled=t.controlledTurns;defender.controlDamage=t.controlDamage||0;log(0,`${defender.n} é incapacitado por ${t.controlledTurns} turnos${defender.controlDamage?' e sofrerá '+fmt(defender.controlDamage)+' de dano por turno':''}.`)}
    else{const duration=t.vulnerableTurns||2;defender.on.surprised=duration+(t.vulnerableTurns?1:0);log(0,`${defender.n} é pego pelo Genjutsu e fica vulnerável a dano direto no HP por ${duration} ${duration==1?'turno':'rodadas'}.`)}return}
-  const d=defOf(defender)+(choice?.kind=='guard'?choice.tech.guardDef:0),external=!!defender.sus,bypass=(t.directHp&&(t.ignoreExternal||!external))||(!external&&defender.on.surprised);let hitLanded=false;
-  if(bypass){defender.cur.hp-=at;hitLanded=true;log(0,`${defender.n} sofre ${fmt(at)} de dano direto no HP${t.directHp?' (ignora DEF corporal)':' (vulnerável pelo Genjutsu)'}.`)}
-  else if(t.passDef&&!external){defender.cur.hp-=at;hitLanded=true;log(0,`${defender.n} sofre ${fmt(at)} de dano; a técnica passa pela DEF corporal.`)}
-  else if(at>d){defender.cur.hp-=at;hitLanded=true;log(0,`${defender.n} sofre ${fmt(at)} de dano (ATK ${fmt(at)} > DEF ${fmt(d)}).`)}
-  else log(0,`Sem dano: ATK ${fmt(at)} não supera a DEF ${fmt(d)}.`)
+  let power=at;const usable=nonImmuneElements(attackElements,immune),reactive=choice?.kind=='guard'&&!choice.tech.persistentDefense?choice.tech:null;
+  if(reactive?.defenseLayer=='external'){const p=adjustedPowers(power,{...t,elements:usable},reactive);power=p.attack;if(power<=p.defense){log(0,`${reactive.n} bloqueia o golpe; ATK elemental efetivo ${fmt(power)} não supera a DEF ${fmt(p.defense)}.`);return}log(0,`${reactive.n} é superada pelo ataque; a técnica prossegue.`)}
+  const shield=activeExternalShield(defender);if(shield&&!t.ignoreExternal){const p=adjustedPowers(power,{...t,elements:usable},shield);power=p.attack;if(power<=p.defense){log(0,`${shield.n} bloqueia o golpe; ATK efetivo ${fmt(power)} não supera a DEF ${fmt(p.defense)}.`);return}delete defender.on[shield.id];log(0,`${shield.n} é destruída: recebeu potência ${fmt(power)}, superior à sua DEF ${fmt(p.defense)}.`)}
+  const armor=CH[defender.key].T.find(q=>q.persistentDefense&&q.defenseLayer=='body'&&defender.on[q.id]);if(armor&&(t.piercesBodyArmor||(t.armament&&armor.breakOnArmament))){delete defender.on[armor.id];log(0,`${armor.n} é burlado/quebrado por ${t.n}.`)}else if(armor&&power>armor.guardDef){delete defender.on[armor.id];log(0,`${armor.n} é destruído: ATK ${fmt(power)} supera sua DEF ${fmt(armor.guardDef)}.`)}
+  const external=!!defender.sus,bodyGuard=choice?.kind=='guard'&&choice.tech.defenseLayer!='external'?choice.tech.guardDef:0,d=defOf(defender)+bodyGuard,bypass=(t.directHp&&(t.ignoreExternal||!external))||(!external&&defender.on.surprised);let hitLanded=false;
+  if(bypass){defender.cur.hp-=power;hitLanded=true;log(0,`${defender.n} sofre ${fmt(power)} de dano direto no HP${t.directHp?' (ignora DEF corporal)':' (vulnerável pelo Genjutsu)'}.`)}
+  else if(t.passDef&&!external){defender.cur.hp-=power;hitLanded=true;log(0,`${defender.n} sofre ${fmt(power)} de dano; a técnica passa pela DEF corporal.`)}
+  else if(power>d){defender.cur.hp-=power;hitLanded=true;log(0,`${defender.n} sofre ${fmt(power)} de dano (ATK ${fmt(power)} > DEF ${fmt(d)}).`)}
+  else log(0,`Sem dano: ATK ${fmt(power)} não supera a DEF ${fmt(d)}.`)
   if(t.controlledTurns&&(hitLanded||!at)&&defender.cur.hp>0){defender.controlled=Math.max(defender.controlled,t.controlledTurns);defender.immobilizedThisTurn=true;defender.controlDamage=t.controlDamage||0;log(0,`${defender.n} fica incapacitado por ${t.controlledTurns} turnos; só poderá usar técnicas instantâneas ou sem selos se a ficha permitir.`)}
  };
  const res=c=>{G.pend=null;let avoided=false;
@@ -71,5 +87,6 @@ export function attack(f,o,t){const G=S.G;for(const k of['ck','ag','hp'])if(t[k]
   else if(!avoided){if(c&&(c.kind=='defense'||c.kind=='guard')){if(c.kind=='defense'){if(c.tech.grp){const previous=Object.keys(o.on).find(k=>MOD[k]&&CH[o.key].T.some(x=>x.id==k&&x.grp));if(previous)off(o,previous)}act(o,c.tech,f);if(t.izanami&&c.tech.t=='sus'&&c.tech.s>=4){avoided=true;log(0,`${o.n} ergue o Susanoo Corpo Completo e bloqueia Izanami.`)}else log(0,`${o.n} reage ativando uma defesa.`)}else act(o,c.tech,f)}if(!avoided)hit(o,c)}
   end()};
  if(!opts.length)return res(null);
- if(o.h){G.pend={opts,cb:res,at,t};S.render()}else res(aiEsc(o,opts,at))}
-export function aiEsc(o,opts,at){const loopDefense=opts.find(x=>x.againstIzanami);if(loopDefense)return loopDefense;const genjutsu=opts.filter(x=>x.kind=='genjutsu-escape'||x.kind=='genjutsu-kai');if(genjutsu.length)return genjutsu.slice().sort((a,b)=>(a.cost||0)-(b.cost||0))[0];const dmg=at>defOf(o)?at:0;if(!dmg)return null;const d=o.diff,r=Math.random();if(d==0&&r>.3)return null;if(d==1&&r>.7)return null;if(d==2&&dmg<o.mx.hp*.03&&opts.every(x=>x.cost>0))return null;return opts.filter(x=>['escape','defense','guard','block','yata-activate','yata'].includes(x.kind)).slice().sort((a,b)=>(a.cost||0)-(b.cost||0))[0]||null}
+ if(o.h){G.pend={opts,cb:res,at,t};S.render()}else res(aiEsc(o,opts,at,t))}
+export function aiEsc(o,opts,at,t={}){const loopDefense=opts.find(x=>x.againstIzanami);if(loopDefense)return loopDefense;const genjutsu=opts.filter(x=>x.kind=='genjutsu-escape'||x.kind=='genjutsu-kai');if(genjutsu.length)return genjutsu.slice().sort((a,b)=>(a.cost||0)-(b.cost||0))[0];const dmg=estimateDamage(o,at,t);if(!dmg)return null;const d=o.diff,r=Math.random();if(d==0&&r>.3)return null;if(d==1&&r>.7)return null;if(d==2&&dmg<o.mx.hp*.03&&opts.every(x=>x.cost>0))return null;return opts.filter(x=>['escape','defense','guard','block','yata-activate','yata'].includes(x.kind)).slice().sort((a,b)=>(a.cost||0)-(b.cost||0))[0]||null}
+Defense;const genjutsu=opts.filter(x=>x.kind=='genjutsu-escape'||x.kind=='genjutsu-kai');if(genjutsu.length)return genjutsu.slice().sort((a,b)=>(a.cost||0)-(b.cost||0))[0];const dmg=at>defOf(o)?at:0;if(!dmg)return null;const d=o.diff,r=Math.random();if(d==0&&r>.3)return null;if(d==1&&r>.7)return null;if(d==2&&dmg<o.mx.hp*.03&&opts.every(x=>x.cost>0))return null;return opts.filter(x=>['escape','defense','guard','block','yata-activate','yata'].includes(x.kind)).slice().sort((a,b)=>(a.cost||0)-(b.cost||0))[0]||null}
