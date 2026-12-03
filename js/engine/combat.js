@@ -4,10 +4,10 @@ import {MOD,SUS} from '../data/shared/modes.js';
 import {S,log,val,fmt,defOf,velOf,reactionOf,escList,cst,cooldownOf,chk,why,canPerceive,canSense,loseEye} from './rules.js';
 import {act,off} from './effects.js';
 import {elementsOf,compareElementalPower,isCompletelyImmune,nonImmuneElements} from './elements.js';
-function elementalImmunities(f){const immune=new Set(CH[f.key].immuneElements||[]);for(const k in f.on)for(const e of MOD[k]?.immuneElements||[])immune.add(e);for(const e of SUS[f.sus]?.immuneElements||[])immune.add(e);return[...immune]}
+function elementalImmunities(f,t={}){const immune=new Set(CH[f.key].immuneElements||[]);for(const k in f.on)for(const e of MOD[k]?.immuneElements||[])immune.add(e);for(const e of SUS[f.sus]?.immuneElements||[])immune.add(e);if(f.on.mantoZero){const ranks={C:1,B:2,A:3,S:4,SS:5,SSS:6};if((ranks[t.rk]||99)<=ranks.S)immune.add('fire')}return[...immune]}
 function activeExternalShield(f){return CH[f.key].T.find(t=>t.persistentDefense&&t.defenseLayer=='external'&&f.on[t.id])}
 function adjustedPowers(at,t,defense){const attackElements=nonImmuneElements(elementsOf(t),[]),relation=compareElementalPower(attackElements,elementsOf(defense));return{attack:at*relation.attackFactor,defense:(defense.guardDef||0)*relation.defenseFactor,relation:relation.relation}}
-export function estimateDamage(o,at,t={}){const elements=elementsOf(t),immune=elementalImmunities(o);if(isCompletelyImmune(elements,immune))return 0;const usable=nonImmuneElements(elements,immune);let power=at;
+export function estimateDamage(o,at,t={}){const elements=elementsOf(t),immune=elementalImmunities(o,t);if(isCompletelyImmune(elements,immune))return 0;const usable=nonImmuneElements(elements,immune);let power=at;
  if(!t.ignoreExternal){const shield=activeExternalShield(o);if(shield){const adjusted=adjustedPowers(power,{...t,elements:usable},shield);if(adjusted.attack<=adjusted.defense)return 0;power=adjusted.attack}}
  if(t.directHp){if(t.ignoreExternal)return power;if(o.sus)return power>SUS[o.sus].d?power:0;return power}
  if(t.passDef&&!o.sus)return power;
@@ -60,7 +60,7 @@ export function attack(f,o,t){const G=S.G;for(const k of['ck','ag','hp'])if(t[k]
   const targets=Math.max(1,t.maxTargets||1),clones=clonesResolved?0:Math.min(defender.cloneCount,targets);
   if(clones){defender.cloneCount-=clones;log(0,`${defender.n}: ${clones} Clone${clones>1?'s':''} das Sombras ${clones>1?'recebem':'recebe'} o efeito e desaparecem. Restam ${defender.cloneCount}.`)}
   if(clones>=targets){log(0,`${t.n} foi interceptada pelos clones.`);return}
-  const attackElements=elementsOf(t),immune=elementalImmunities(defender);if(isCompletelyImmune(attackElements,immune)){log(0,`${defender.n} é imune a todas as naturezas elementais de ${t.n}; nenhum componente causa dano.`);return}
+  const attackElements=elementsOf(t),immune=elementalImmunities(defender,t);if(isCompletelyImmune(attackElements,immune)){log(0,`${defender.n} é imune a todas as naturezas elementais de ${t.n}; nenhum componente causa dano.`);return}
   if(t.blindTurns){defender.on.blinded=t.blindTurns;log(0,`${defender.n} tem a visão/sensoriamento prejudicado por ${t.blindTurns} turnos.`);return}
   if(t.genjutsu){if(!t.specificGenjutsuEscapes&&!t.noDojutsuEscape&&((t.visual&&defender.on.hearing)||defender.on.shar||defender.on.mang||defender.on.rinnegan)){log(0,`${defender.n} evita o Genjutsu com seu sensor ou Doujutsu.`);return}
    if(t.izanami){defender.izanamiTrapped=true;defender.izanamiLosses=0;log(0,`${defender.n} é preso no loop do Izanami. O loop não causa dano nem o protege; no início de cada turno, rola d8 para tentar se libertar.`);return}
@@ -70,11 +70,12 @@ export function attack(f,o,t){const G=S.G;for(const k of['ck','ag','hp'])if(t[k]
   if(reactive?.defenseLayer=='external'){const p=adjustedPowers(power,{...t,elements:usable},reactive);power=p.attack;if(power<=p.defense){log(0,`${reactive.n} bloqueia o golpe; ATK elemental efetivo ${fmt(power)} não supera a DEF ${fmt(p.defense)}.`);return}log(0,`${reactive.n} é superada pelo ataque; a técnica prossegue.`)}
   const shield=activeExternalShield(defender);if(shield&&!t.ignoreExternal){const p=adjustedPowers(power,{...t,elements:usable},shield);power=p.attack;if(power<=p.defense){log(0,`${shield.n} bloqueia o golpe; ATK efetivo ${fmt(power)} não supera a DEF ${fmt(p.defense)}.`);return}delete defender.on[shield.id];log(0,`${shield.n} é destruída: recebeu potência ${fmt(power)}, superior à sua DEF ${fmt(p.defense)}.`)}
   const armor=CH[defender.key].T.find(q=>q.persistentDefense&&q.defenseLayer=='body'&&defender.on[q.id]);if(armor&&(t.piercesBodyArmor||(t.armament&&armor.breakOnArmament))){delete defender.on[armor.id];log(0,`${armor.n} é burlado/quebrado por ${t.n}.`)}else if(armor&&power>armor.guardDef){delete defender.on[armor.id];log(0,`${armor.n} é destruído: ATK ${fmt(power)} supera sua DEF ${fmt(armor.guardDef)}.`)}
-  const external=!!defender.sus,bodyGuard=choice?.kind=='guard'&&choice.tech.defenseLayer!='external'?choice.tech.guardDef:0,d=defOf(defender)+bodyGuard,bypass=(t.directHp&&(t.ignoreExternal||!external))||(!external&&defender.on.surprised);let hitLanded=false;
-  if(bypass){defender.cur.hp-=power;hitLanded=true;log(0,`${defender.n} sofre ${fmt(power)} de dano direto no HP${t.directHp?' (ignora DEF corporal)':' (vulnerável pelo Genjutsu)'}.`)}
-  else if(t.passDef&&!external){defender.cur.hp-=power;hitLanded=true;log(0,`${defender.n} sofre ${fmt(power)} de dano; a técnica passa pela DEF corporal.`)}
-  else if(power>d){defender.cur.hp-=power;hitLanded=true;log(0,`${defender.n} sofre ${fmt(power)} de dano (ATK ${fmt(power)} > DEF ${fmt(d)}).`)}
+  const external=!!defender.sus,bodyGuard=choice?.kind=='guard'&&choice.tech.defenseLayer!='external'?choice.tech.guardDef:0,d=defOf(defender)+bodyGuard,bypass=(t.directHp&&(t.ignoreExternal||!external))||(!external&&defender.on.surprised),surpriseMult=!!(t.surprise&&CH[defender.key].surpriseVulnerability)?1.25:1;let hitLanded=false,damageDealt=0;
+  if(bypass){damageDealt=Math.round(power*surpriseMult);defender.cur.hp-=damageDealt;hitLanded=true;log(0,`${defender.n} sofre ${fmt(damageDealt)} de dano direto no HP${t.directHp?' (ignora DEF corporal)':' (vulnerável pelo Genjutsu)'}${surpriseMult>1?' — Irmão do Gênio: +25% após defesa':''}.`)}
+  else if(t.passDef&&!external){damageDealt=Math.round(power*surpriseMult);defender.cur.hp-=damageDealt;hitLanded=true;log(0,`${defender.n} sofre ${fmt(damageDealt)} de dano; a técnica passa pela DEF corporal.`)}
+  else if(power>d){damageDealt=Math.round(power*surpriseMult);defender.cur.hp-=damageDealt;hitLanded=true;log(0,`${defender.n} sofre ${fmt(damageDealt)} de dano (ATK ${fmt(power)} > DEF ${fmt(d)})${surpriseMult>1?' — Irmão do Gênio: +25% após defesa':''}.`)}
   else log(0,`Sem dano: ATK ${fmt(power)} não supera a DEF ${fmt(d)}.`)
+  if(hitLanded&&CH[f.key].prideOfProdigy&&f.prideTriggeredTurn!==f.turns){f.prideTriggeredTurn=f.turns;if(Math.random()<.2){const bonus=Math.floor(damageDealt*.25);defender.cur.hp-=bonus;log(0,`Orgulho do Prodígio: Sasuke converte seu acerto em ${fmt(bonus)} de dano adicional ao HP (25% do dano mitigado).`)}}
   if(t.controlledTurns&&(hitLanded||!at)&&defender.cur.hp>0){defender.controlled=Math.max(defender.controlled,t.controlledTurns);defender.immobilizedThisTurn=true;defender.controlDamage=t.controlDamage||0;log(0,`${defender.n} fica incapacitado por ${t.controlledTurns} turnos; só poderá usar técnicas instantâneas ou sem selos se a ficha permitir.`)}
  };
  const res=c=>{G.pend=null;let avoided=false;

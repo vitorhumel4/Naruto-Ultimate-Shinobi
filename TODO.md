@@ -77,3 +77,32 @@ Atualizado para a nova versão com base nas regras fornecidas. Itens marcados co
 - Preservar as alterações locais pré-existentes e os testes atuais.
 - Disponibilizar um pacote ZIP aplicável com as mudanças acumuladas da nova versão, sem commit/push automático enquanto o repositório tiver alterações locais pendentes.
 - Não marcar como implementadas funcionalidades de equipe/múltiplos adversários ou técnicas que dependam de sistemas ainda ausentes.
+
+## [x] Patch 01/12/2026 — natureza elemental e defesas
+
+- Aplicar o ciclo confirmado: Fogo é forte contra Vento/fraco contra Água; Vento forte contra Raio/fraco contra Fogo; Raio forte contra Terra/fraco contra Vento; Terra forte contra Água/fraco contra Raio; Água forte contra Fogo/fraco contra Terra. Uma natureza inferior tem metade da potência (ATK/DEF) no confronto elemental entre ataque e defesa de mesma potência; defesa sem natureza não sofre redução. Não há ainda confronto ação ataque-contra-ataque.
+- Permitir combinações Fogo+Vento, Raio+Água e Terra+Água. Técnica combinada conta com as duas naturezas, sem bônus de ATK ou penetração de DEF. Avaliar imunidade por componente; a técnica só é bloqueada por imunidade quando todos os componentes são imunes. Componentes restantes continuam relevantes, sem duplicar o ATK total.
+- Separar DEF corporal (soma à DEF atual) de defesas externas. Ataques que ignoram DEF corporal não ignoram automaticamente proteção externa. Colete ativo soma DEF corporal; cai por ataque cujo ATK supere a DEF do Colete ou por armamento cuja ficha permita atravessar/quebrar o Colete. Cúpula de Rocha Doton protege todos os lados, fica ativa sem custo contínuo e se rompe quando o ATK recebido supera sua DEF. Disponibilizar a Cúpula a todos que tenham Doton; o modo 1v1 não tem companheiros adicionais para proteger.
+
+## [x] Patch 01/12/2026 — sensor, Modo Sábio, IA e trapaça
+
+- Personificação de Chakra burla somente sensores comuns de chakra; não burla audição nem outros tipos de percepção.
+- Sensorial comum concede +1 de reação cumulativo com o maior nível dos demais sensores; entre os demais sensoriais, usar apenas o maior nível.
+- IA Difícil ativa no primeiro turno o sensor disponível de maior nível; em empate, escolher o menor custo e priorizar a ativação à oportunidade de atacar naquele turno.
+- Modo Sábio tem cooldown de 2 turnos após ser desativado ou expirar. A futura exceção de clones enviados ao Monte Myōboku depende de regras de clones/dimensões e não será simulada no modo atual.
+- IA deve reconhecer que ataques que ignoram DEF corporal ainda podem ser defendidos por barreiras e proteções externas disponíveis; avaliar arremesso de Kunai/armamentos conforme a DEF relevante, não como dano inevitável.
+- Ilusão Demoníaca: Paralisia dos Pregos exige sensorial e velocidade nível I para fugir, e é uma imobilização suplementar combinável com outro ataque. A regra de trapaça do primeiro turno impede lançá-la se o oponente não tiver escape adequado naquele primeiro movimento. Efeitos de controle em ataques comuns (como a Bola de Fogo de Sasuke) não tornam o ataque suplementar.
+
+## [~] Patch 01/12/2026 — expansão de técnicas compatíveis de Naruto e Sasuke
+
+- **Naruto — Rasengan da Raposa Demoníaca:** ATK base de 100.000 representado pelo ATK atual de Naruto (base + bônus do modo), CK 10.000 e requisito de Manto de Uma Cauda. A ficha permite até 3 caudas, mas o protótipo só tem o Manto de Uma Cauda; outras gradações continuam pendentes.
+- **Naruto — Garra da Nove-Caudas:** ATK 200.000 mais ATK atual, CK 11.000, AG 15.000, requer chakra de Kurama e causa dano direto ao HP sem ignorar escudos externos. Mutilação/perda de membros não é simulada.
+- **Sasuke — Estilo Fogo: Técnica da Grande Bola de Fogo:** ATK 50.000, CK 3.000, até 15 alvos (representados por clones/alvo principal no modelo atual), atordoa por 2 turnos ao atingir e tem 1 turno de cooldown. Disparo pelo Susanoo e combate com 15 adversários reais não são simulados.
+- Continuar adicionando técnicas das fichas somente quando atributos, custos, requisitos e efeito puderem ser representados sem inventar regras. Não presumir suporte a múltiplos combatentes.
+- Ataques em área/frontal/multilateral verdadeiros, defesa para três aliados além do usuário, teleportes/dimensões, sistema completo de armamentos e ataques de valor ilimitado ficam para uma etapa de arquitetura, pois o estado atual só mantém dois combatentes e não calcula posições/direções/equipes.
+
+## Validação deste patch
+
+- `node tests/engine-smoke.mjs`: passou (“Todos os testes rápidos do motor passaram.”).
+- `node --check` em todos os módulos JavaScript modificados e `git diff --check`: passaram.
+- Não foi criado commit, push nem novo ZIP nesta etapa; as alterações locais pré-existentes foram preservadas.

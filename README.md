@@ -12,20 +12,21 @@ Publique a pasta inteira em hospedagem estática HTTPS (GitHub Pages ou Netlify)
 - `js/engine/battle.js` — início da luta, turnos e IA.
 - `js/data/characters.js` — registro central (`CH`). `js/data/shared/` contém modos, estados e técnicas comuns; `js/characters/` mantém um arquivo por personagem.
 
-Para adicionar um personagem: crie `js/characters/novo.js` e inclua-o na lista de `js/data/characters.js`.
+Para adicionar um personagem: crie `js/characters/novo.js` e inclua-o na lista de `js/data/characters.js`. Na seleção, as versões de Naruto e Sasuke estão organizadas em duas etapas: personagem-base e versão/fase.
 
 ## Regras e recursos nesta atualização
-- HP base dobrado para Naruto, Sasuke, Shisui e Itachi; Minato está no elenco com ATK 35.000, DEF 30.000, HP 700.000, AG 450.000 e CK 350.000. Minato sempre começa a luta.
-- Limites temporários de Clones das Sombras: Naruto 10, Sasuke 8, Shisui 2, Itachi 2 e Minato 2. Apenas clones das sombras usam esses limites. Clones de água/corvos ainda não foram implementados; quando entrarem, deverão ter regras próprias, sem compartilhar o limite. Naruto poderá chegar a 200 em etapa futura. Criação em lote custa 500 CK por clone.
+- As versões gerais já existentes permanecem separadas das versões piloto: **Naruto — País das Ondas** (ATK 4.500, DEF 4.000, HP 12.000, AG 5.500, CK 28.000; 12 clones) e **Sasuke — Academia** (ATK 4.000, DEF 3.500, HP 7.000, AG 5.500, CK 12.000; 8 clones). O HP piloto não é dobrado. As fichas gerais de Naruto/Sasuke/Shisui/Itachi e Minato não foram escaladas por esta alteração; Minato permanece com ATK 35.000, DEF 30.000, HP 700.000, AG 450.000 e CK 350.000 e sempre começa a luta.
+- Limites nas fichas gerais: Naruto 10, Sasuke 8, Shisui 2, Itachi 2 e Minato 2 Clones das Sombras. Apenas clones das sombras usam esses limites. Clones de água/corvos ainda não foram implementados; deverão ter regras próprias. Criação em lote custa 500 CK por clone.
 - Cooldown padrão dos ataques: rank S = 1 turno, SS = 2 e SSS = 3; o valor individual da ficha prevalece. Dōjutsu e modos não recebem o padrão.
 - Técnicas com múltiplos alvos usam clones para representar alvos/interceptações adicionais no protótipo 1v1; isso não substitui um futuro modo de equipes.
-- A interface permite consultar passivas dos dois combatentes e expandir detalhes das técnicas; o log de combate mostra informação descritiva ao usar uma técnica.
+- A interface permite consultar passivas dos dois combatentes e expandir detalhes das técnicas; o log de combate mostra informação descritiva ao usar uma técnica. As versões Naruto — País das Ondas e Sasuke — Academia são selecionadas em duas etapas, separadas das fichas gerais.
 - Modos já ativos ou inferiores ao modo atual não são oferecidos como reação. Susanoo e modos elegíveis do Naruto podem ser reações quando evitam dano ou derrota.
 - CPU x CPU tem controles de pausa e velocidade (1×, 2× e 4×); pausar conserva o tempo restante do passo, e mudar velocidade também atualiza o timer em andamento.
 - Itachi recebeu uma primeira leva, não o inventário completo. Izanami foi incluído nesta versão; veja `ITACHI-PENDENCIAS.md` para as técnicas ainda pendentes.
-- Regras comuns incluem empunhar Kunai (100 AG), Taijutsu físico (1.000 AG), arremesso de Kunai (5.000 de dano direto no HP, 100 AG), bloqueio reativo de armamentos à distância com Kunai empunhada (500 AG) e Kawarimi (500 CK, até cinco usos por combate, contra ataques à distância). O Sensorial universal custa 1.000 CK e concede reação 1; o Sensoriamento Auditivo de Itachi também concede nível 1, sem soma com outros níveis. Ambos podem ser desativados pela interface.
+- Todos os personagens começam com Reação 1. O Sensorial Comum universal foi removido; reação não revela oponentes ocultos. Localizar alvos ocultos ainda exige sensorial próprio, dōjutsu ou outro método da ficha. Sensoriamento Auditivo de Itachi continua disponível conforme seus requisitos. Regras comuns incluem empunhar Kunai (100 AG), Taijutsu físico (1.000 AG), arremesso de Kunai (5.000 de dano direto no HP, 100 AG), bloqueio reativo de armamentos à distância com Kunai empunhada (500 AG) e Kawarimi (500 CK, até cinco usos por combate, contra ataques à distância).
 - Clones das sombras absorvem um ataque cada e interceptam Genjutsu. Genjutsu: Sharingan comum está disponível a Itachi, Sasuke e Shisui; Sharingan: Genjutsu (Shisui) é exclusivo de Shisui.
 - A interface mostra níveis de velocidade/reação e gasto contínuo de CK/HP/AG por rodada dos modos ativos e do Susanoo.
+- O patch ainda não contém o catálogo completo das fases piloto. Kai genérico, Ataque Inesperado, Mega Rugido e efeitos de movimentação/névoa do Manto estão documentados em `PILOTO-PENDENCIAS.md`; não são tratados como implementados.
 
 ## Limitações conhecidas
 - Atributos no código divergem das fichas: Naruto/Sasuke/Shisui têm ATK 100.000 (ficha: 400.000), DEF 40.000/40.000/30.000 (ficha: 350.000/350.000/300.000).
@@ -38,4 +39,4 @@ Para adicionar um personagem: crie `js/characters/novo.js` e inclua-o na lista d
 - Não foi possível testar a interface em navegador/celular neste ambiente.
 
 ## Testes
-`node tests/engine-smoke.mjs` passou, com cobertura de HP, sensor, olhos, ban, passivas, defesas reativas de Minato, restauração de consumíveis, clones, genjutsu, loop/escapes de Izanami, recarga, alcance e IA. Os módulos `.js` passaram em `node --check`, `git diff --check` não apontou problemas, e 75 lutas CPU x CPU (5 personagens × 5 oponentes × 3 dificuldades) terminaram sem erro. A interface foi validada por análise estática e testes do motor, mas não foi possível fazer teste visual em navegador/celular neste ambiente.
+`node tests/engine-smoke.mjs` passou, com cobertura de HP, sensor, olhos, ban, passivas, defesas reativas de Minato, restauração de consumíveis, clones, genjutsu, loop/escapes de Izanami, recarga, alcance e IA. Os módulos `.js` passaram em `node --check`, `git diff --check` não apontou problemas, e 630 lutas CPU x CPU (10 sementes por confronto e dificuldade, entre 7 fichas/versões) terminaram sem partidas incompletas; os resultados reproduzíveis estão em `SIMULACOES-RESULTADOS.md`. A interface foi validada por análise estática e testes do motor, mas não foi possível fazer teste visual em navegador/celular neste ambiente.

@@ -9,14 +9,14 @@ export const DIFF=['Fácil','Médio','Difícil'];
 export const S={G:null,SEL:{me:'naruto',ai:'sasuke',d:1,cpu:false,speed:1,banTechnique:''},render(){},endTurn(){},schedule(){}};
 export const opp=f=>S.G.P[0]===f?S.G.P[1]:S.G.P[0],cur=()=>S.G.P[S.G.order[S.G.i]];
 export const log=(t,m)=>{S.G.log.push([t,m])};
-export const mk=(k,h,d)=>{const ch=CH[k],st=ch.st;return{key:k,n:ch.n,h,diff:d,mx:{...st},cur:{hp:st.hp,ck:st.ck,ag:st.ag},on:{},cd:{},use:{},sus:0,turns:0,koto:0,kmark:0,kn:0,atk:0,genjutsuUsed:0,cloneCount:0,cloneDef:ch.shadowCloneDef??1000,cloneLimit:ch.shadowCloneLimit??2,cloneChoice:1,controlled:0,controlDamage:0,izanamiTrapped:false,izanamiLosses:0,izanamiSkip:false,speed:st.speed||1,baseReaction:st.reaction??0,range:'short',position:'ground',hidden:false,eyes:{left:true,right:true},eyesClosed:false,eyesLost:0,eyeSacrificed:false,mangEyeLost:false,bannedTechniqueId:''}};
+export const mk=(k,h,d)=>{const ch=CH[k],st=ch.st;return{key:k,n:ch.n,h,diff:d,mx:{...st},cur:{hp:st.hp,ck:st.ck,ag:st.ag},on:{},cd:{},use:{},sus:0,turns:0,koto:0,kmark:0,kn:0,atk:0,genjutsuUsed:0,cloneCount:0,cloneDef:ch.shadowCloneDef??1000,cloneLimit:ch.shadowCloneLimit??2,cloneChoice:1,controlled:0,controlDamage:0,izanamiTrapped:false,izanamiLosses:0,izanamiSkip:false,speed:st.speed||1,baseReaction:st.reaction??1,range:'short',position:'ground',hidden:false,eyes:{left:true,right:true},eyesClosed:false,eyesLost:0,eyeSacrificed:false,mangEyeLost:false,bannedTechniqueId:''}};
 export function defOf(f){let d=f.sus?SUS[f.sus].d:f.mx.def;if(f.key=='sasuke')d+=Math.floor((1-f.cur.hp/f.mx.hp)*5e4);for(const t of CH[f.key].T)if(t.persistentDefense&&t.defenseLayer=='body'&&f.on[t.id])d+=t.guardDef||0;return d}
 export function velOf(f){let v=f.speed||1;for(const k in f.on)if(MOD[k]&&MOD[k].vel)v=Math.max(v,MOD[k].vel);return v}
 function activeSensors(f,target=null){return CH[f.key].T.filter(t=>(t.sensor||t.sensorLevel)&&f.on[t.id]&&!(target?.on?.chakraMask&&(t.chakraSensor||t.commonSensor)))}
 export function sensorLevel(f,target=null){return activeSensors(f,target).reduce((level,t)=>Math.max(level,t.sensorLevel||1),0)}
 function advancedSensorLevel(f){return activeSensors(f).filter(t=>!t.commonSensor).reduce((level,t)=>Math.max(level,t.sensorLevel||1),0)}
 export function canSense(f,required=1,target=null){return activeSensors(f,target).some(t=>(t.sensorLevel||1)>=required)}
-export function reactionOf(f){let r=f.baseReaction??0;if(f.eyesLost<2)for(const k in f.on){if(k=='shar')r=Math.max(r,3);if(k=='mang'||k=='prev')r=Math.max(r,4);if(MOD[k]&&MOD[k].react)r=Math.max(r,MOD[k].react)}r=Math.max(r,advancedSensorLevel(f));const common=activeSensors(f).some(t=>t.commonSensor);return r+(common?1:0)}
+export function reactionOf(f){let r=f.baseReaction??1;if(f.eyesLost<2)for(const k in f.on){if(k=='shar')r=Math.max(r,3);if(k=='mang'||k=='prev')r=Math.max(r,4);if(MOD[k]&&MOD[k].react)r=Math.max(r,MOD[k].react)}return Math.max(r,advancedSensorLevel(f))}
 export function hasNature(f,nature){return CH[f.key].T.some(t=>t.id!==`rockDome`&&elementsOf(t).includes(nature))}
 export const upOf=t=>t.up||(t.t=='mode'&&MOD[t.id].up)||(t.t=='flag'&&FLAG[t.id].up)||(t.t=='sus'&&SUS[t.s].up)||null;
 export const escList=(f,t)=>f.on.rastro&&f.key=='shisui'&&t.t=='atk'&&t.fis&&t.esc.length?['v4']:t.esc||[];
@@ -27,6 +27,21 @@ const hiddenPosition=f=>['underground','dome','water','hidden'].includes(f.posit
 const distantPosition=f=>['air','giant','underground','dome','water'].includes(f.position);
 export function canPerceive(attacker,defender,t={}){const obstructed=hiddenPosition(attacker)||!!t.hiddenAttack||attacker.on.visualBlocked||defender.on.visualBlocked||attacker.on.blinded||defender.on.blinded||defender.on.blind||defender.eyesClosed||defender.eyesLost>=2;return !obstructed||canSense(defender,t.requiredSensorLevel||1,attacker)}
 export function hasVisualContact(f,o,t={}){if(t.visualBypass||t.id=='koto')return true;if(f.eyesLost>=2||o.eyesLost>=2||f.eyesClosed||o.eyesClosed||f.on.blind||o.on.blind||f.on.blinded||o.on.blinded||f.on.visualBlocked||o.on.visualBlocked)return false;const blocked=new Set(['underground','dome','water','giant']);if(blocked.has(f.position)||blocked.has(o.position))return false;if((f.position=='air')!==(o.position=='air'))return false;return true}
+function hasListedEscapeNow(attacker,target,t){
+ const power=val(t.atk,attacker)+(t.fis?attacker.mx.atk:0),agCost=Math.max(2000,Math.round(power*.03)),ckCost=Math.max(1000,Math.round(power*.03));
+ if(!canPerceive(attacker,target,t)||reactionOf(target)<(t.speed||1))return false;
+ for(const e of escList(attacker,t)){
+  if(e=='ev'&&target.cur.ag>agCost)return true;
+  if(e=='cint'&&t.tg<=15&&target.cur.ck>ckCost)return true;
+  if(e=='kaw'&&t.tg>=10&&(target.use.kaw||0)<5&&target.cur.ck>500)return true;
+  if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(target.key=='shisui'?1:0);if(velOf(target)>=need&&(!t.requiresSensorForEscape||canSense(target,t.escapeSensorLevel||1)))return true}
+ }
+ if(t.tg>=10&&(target.use.kaw||0)<5&&target.cur.ck>500)return true;
+ if(t.requiresSensorForEscape&&canSense(target,t.escapeSensorLevel||1)&&velOf(target)>=(t.escapeSpeed||1))return true;
+ if(!t.ignoreExternal&&CH[target.key].T.some(q=>q.persistentDefense&&q.defenseLayer=='external'&&target.on[q.id]&&(q.guardDef||0)>=power))return true;
+ if(target.sus&&SUS[target.sus].d>=power)return true;
+ return false;
+}
 export function loseEye(f,side,mangPower=false){if(!['left','right'].includes(side)||!f.eyes[side])return false;f.eyes[side]=false;f.eyesLost=Number(!f.eyes.left)+Number(!f.eyes.right);if(mangPower){f.mangEyeLost=true;f.sus=0}if(f.eyesLost>=2)f.on.blind=99;return true}
 export function why(f,o,t){
  if(f.bannedTechniqueId&&f.bannedTechniqueId==t.id)return'Banida por “A fraqueza do seu jutsu... Sou eu!”';
@@ -50,8 +65,8 @@ export function why(f,o,t){
  if(f.cd[t.id]>0)return'Recarga: '+f.cd[t.id]+' rodada(s)';
  if(t.max&&(f.use[t.id]||0)>=t.max)return'Limite de usos';
  if(t.t=='atk'&&t.needsKunai&&!f.on.kunai)return'Requer Kunai empunhada';
- if(f.turns<=1){if(t.t1===false)return'Trapaça no 1º turno';
-  if(t.t=='atk'&&t.controlledTurns&&t.requiresSensorForEscape&&o&&(!canSense(o,t.escapeSensorLevel||1)||velOf(o)<(t.escapeSpeed||1)))return'Trapaça no 1º turno: o alvo não tem sensorial e velocidade para escapar da imobilização';
+  if(f.turns<=1){if(t.t1===false)return'Trapaça no 1º turno';
+  if(t.t=='atk'&&t.controlledTurns&&o){const power=val(t.atk,f)+(t.fis?f.mx.atk:0),bodyCanWithstand=!t.directHp&&!t.passDef&&!t.piercesBodyArmor&&power<=defOf(o);if(!bodyCanWithstand&&!hasListedEscapeNow(f,o,t))return'Trapaça no 1º turno: o alvo não possui escape válido para esta imobilização'}
   if(t.t=='atk'){const e=escList(f,t);if(e.length==0||e.every(x=>/^v([3-9])/.test(x)))return'Trapaça no 1º turno: sem escape possível'}}
  if(t.requiresShortRange&&o&&(distantPosition(f)||distantPosition(o)))return'Requer curto alcance; alguém está fora do alcance próximo';
  if(t.visual&&!hasVisualContact(f,o,t))return'Sem contato visual para esta técnica';

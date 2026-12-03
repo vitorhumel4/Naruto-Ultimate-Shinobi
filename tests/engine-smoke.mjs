@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 globalThis.setTimeout=()=>0;
 import {CH} from '../js/data/characters.js';
-import {S,mk,reactionOf,why,cooldownOf,cst,canSense,canPerceive,hasVisualContact,banEligible,chk} from '../js/engine/rules.js';
-import {act,setMode,tick} from '../js/engine/effects.js';
+import {S,mk,reactionOf,why,cooldownOf,cst,canSense,canPerceive,hasVisualContact,banEligible,chk,defOf} from '../js/engine/rules.js';
+import {act,setMode,tick,upkeep} from '../js/engine/effects.js';
 import {endTurn,start,nextTurn,schedule,aiTurn,setBattleSpeed,remainingDelay} from '../js/engine/battle.js';
-import {attack,escOpts,aiEsc} from '../js/engine/combat.js';
+import {attack,escOpts,aiEsc,estimateDamage} from '../js/engine/combat.js';
+import {compareElementalPower,isCompletelyImmune,nonImmuneElements,elementsOf} from '../js/engine/elements.js';
 
 function duel(a='naruto',b='sasuke') {
   const player=mk(a,true,0), opponent=mk(b,false,1);
@@ -46,14 +47,15 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
 {
   const [p,o]=duel();
   act(p,CH.naruto.T.find(t=>t.id==='kunai'),o);
-  const hp=o.cur.hp;
+  const hp=o.cur.hp;o.h=true;
   attack(p,o,CH.naruto.T.find(t=>t.id==='kunaiThrow'));
-  assert.equal(o.cur.hp,hp-5000,'Kunai deve ignorar DEF corporal');
+  assert(S.G.pend?.opts.some(x=>x.kind==='escape'),'reação 1 permite tentar evadir a Kunai');S.G.pend.cb(null);
+  assert.equal(o.cur.hp,hp-5000,'Kunai deve ignorar DEF corporal se não for evitada');
   assert(!p.on.kunai,'arremesso deve consumir a Kunai empunhada');
   const [p2,o2]=duel();act(p2,CH.naruto.T.find(t=>t.id==='kunai'),o2);o2.sus=1;const hp2=o2.cur.hp;attack(p2,o2,CH.naruto.T.find(t=>t.id==='kunaiThrow'));assert.equal(o2.cur.hp,hp2,'defesa externa deve bloquear Kunai quando sua DEF supera o ataque');
 }
 {
-  const [p,o]=duel();o.on.sensor=99;
+  const [p,o]=duel();
   const ranged={id:'test',n:'Teste de longo alcance',t:'atk',atk:1000,tg:15,speed:1,esc:['ev']};
   const kaw=escOpts(p,o,ranged).find(x=>x.n==='Kawarimi');assert(kaw);assert.equal(kaw.cost,500);assert.equal(kaw.ag,undefined);
   o.h=true;attack(p,o,ranged);const choice=S.G.pend.opts.find(x=>x.n==='Kawarimi');const ck=o.cur.ck,ag=o.cur.ag;S.G.pend.cb(choice);assert.equal(o.cur.ck,ck-500);assert.equal(o.cur.ag,ag);assert.equal(o.use.kaw,1);
@@ -82,14 +84,14 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   assert.equal(o.sus,sus.tech.s);assert.equal(o.cur.hp,hp,'Susanoo deve barrar o golpe se sua DEF for suficiente');
 }
 {
-  const [p,o]=duel('sasuke','naruto');o.on.sensor=99;
+  const [p,o]=duel('sasuke','naruto');
   const strike={id:'hit',n:'Golpe',t:'atk',atk:100000,tg:1,speed:1,esc:['ev']};
   assert(escOpts(p,o,strike).some(x=>x.kind==='defense'&&x.tech.id==='sabio'),'Modo Sábio deve aparecer se sua DEF impede o golpe');
   o.h=true;attack(p,o,strike);const mode=S.G.pend.opts.find(x=>x.kind==='defense'&&x.tech.id==='sabio');
   const hp=o.cur.hp;S.G.pend.cb(mode);assert(o.cur.hp>hp,'modo deve aumentar HP base ao ser ativado como reação');assert.equal(o.cur.hp,hp+250000);
 }
 {
-  const [p,o]=duel('sasuke','naruto');o.on.sensor=99;o.h=true;
+  const [p,o]=duel('sasuke','naruto');o.h=true;
   const strike={id:'lethal',n:'Golpe pesado',t:'atk',atk:500000,tg:1,speed:1,esc:['ev']};
   attack(p,o,strike);const mode=S.G.pend.opts.find(x=>x.kind==='defense'&&x.tech.id==='sabio');
   assert(mode,'modo deve ser oferecido quando o HP extra evita a derrota');
@@ -153,7 +155,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   assert(!stronger.some(x=>x.tech?.id==='sabio'||x.tech?.id==='manto1'),'não oferece modo ativo nem inferior');
 }
 {
-  const [p,o]=duel('sasuke','itachi');o.h=true;o.sus=1;o.on.sensor=99;
+  const [p,o]=duel('sasuke','itachi');o.h=true;o.sus=1;
   const strike={id:'hit',n:'Golpe frontal',t:'atk',atk:300000,tg:1,speed:1,esc:[]};attack(p,o,strike);
   const yata=S.G.pend.opts.find(x=>x.kind==='yata-activate');assert(yata,'Yata deve poder ser ativado como reação');
   const hp=o.cur.hp;S.G.pend.cb(yata);assert.equal(o.cur.hp,hp);assert(o.on.yata);assert.equal(o.cur.ck,280000);assert.equal(o.cur.ag,330000);
@@ -175,7 +177,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   assert.equal(o.controlled,0,'efeito de paralisia que exige acerto não se aplica se não há dano');
 }
 {
-  const [p,o]=duel('sasuke','itachi');o.on.yata=99;o.on.sensor=99;o.diff=2;
+  const [p,o]=duel('sasuke','itachi');o.on.yata=99;o.diff=2;
   const opts=escOpts(p,o,{id:'front',n:'Golpe frontal',t:'atk',atk:100000,tg:1,speed:1,esc:[]});
   const yata=opts.find(x=>x.kind==='yata');assert(yata,'Yata ativo deve aparecer como reação frontal');
   assert.equal(aiEsc(o,opts,100000),yata,'a IA deve selecionar o bloqueio gratuito do Yata ativo');
@@ -193,37 +195,49 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
 }
 
 {
-  const expected={naruto:900000,sasuke:800000,shisui:600000,itachi:500000};
-  for(const [key,hp] of Object.entries(expected)){
-    assert.equal(CH[key].st.hp,hp,`${key} deve ter HP base dobrado`);
-    assert.equal(reactionOf(mk(key,true,0)),0,`${key} começa com reação 0`);
-  }
+  for (const key of Object.keys(CH)) assert.equal(reactionOf(mk(key,true,0)),1,`${key} começa com reação 1`);
+  for (const key of Object.keys(CH)) assert(!CH[key].T.some(t=>t.id==='sensor'),`${key} não recebe Sensorial comum universal`);
+  assert.equal(canSense(mk('naruto',true,0)),false,'reação inicial não revela oponentes ocultos');
+  assert.equal(banEligible({id:'sensor',sensorLevel:1}),false);
+  assert.equal(banEligible(CH.naruto.T.find(t=>t.id==='kunai')),false);
+  assert.equal(banEligible(CH.naruto.T.find(t=>t.id==='shadowClone')),true);
+  assert.equal(banEligible(CH.itachi.T.find(t=>t.id==='hearing')),false);
+  assert.equal(banEligible(CH.shisui.T.find(t=>t.id==='tanto')),false);
 }
 {
-  const [p,o]=duel(),sensor=CH.naruto.T.find(t=>t.id==='sensor');
-  assert.equal(reactionOf(p),0);
-  assert.equal(canSense(p),false);
-  act(p,sensor,o);
-  assert.equal(reactionOf(p),1,'Sensorial comum concede reação 1');
-  assert.equal(canSense(p),true);
+  assert.deepEqual(CH['naruto-waves'].st,{atk:4500,def:4000,hp:12000,ag:5500,ck:28000});
+  assert.deepEqual(CH['sasuke-academy'].st,{atk:4000,def:3500,hp:7000,ag:5500,ck:12000});
+  assert.equal(mk('naruto-waves',true,0).cloneLimit,12);
+  assert.equal(mk('sasuke-academy',true,0).cloneLimit,8);
+  assert(!CH['sasuke-academy'].T.some(t=>['lionCombo','lionBarrage'].includes(t.id)),'Combo/Rajada de Leões não pertencem à Academia');
+  const [naruto,sasuke]=duel('naruto-waves','sasuke-academy'),coat=CH['naruto-waves'].T.find(t=>t.id==='mantoZero');
+  act(naruto,coat,sasuke);assert.deepEqual([naruto.mx.atk,naruto.mx.def,naruto.mx.hp,naruto.mx.ag,naruto.mx.ck],[54500,54000,62000,55500,78000]);
+  assert.equal(naruto.cur.hp,62000,'Manto aumenta HP atual e máximo ao ativar');assert.equal(naruto.cur.ck,73000,'ativação paga 5.000 CK');
+  upkeep(naruto);assert.equal(naruto.cur.ck,71000,'manutenção de 2.000 CK ocorre no turno posterior à ativação');
+  assert.equal(estimateDamage(naruto,1e6,{rk:'S',elements:['fire']}),0,'Manto bloqueia fogo até Rank S');
+  assert(estimateDamage(naruto,1e6,{rk:'SSS',elements:['fire']})>0,'Manto não bloqueia fogo Rank SSS');
+}
+{
+  const [sasuke,naruto]=duel('sasuke-academy','naruto-waves');sasuke.turns=2;naruto.h=true;
+  const old=Math.random;Math.random=()=>0;
+  try{const hp=naruto.cur.hp;attack(sasuke,naruto,{id:'prideTest',n:'Ataque de teste',t:'atk',atk:5000,esc:[]});assert.equal(naruto.cur.hp,hp-6250,'Orgulho do Prodígio dá 25% de dano HP adicional após acerto, se a rolagem de 20% passar');}
+  finally{Math.random=old}
+  const [attacker,target]=duel('naruto-waves','sasuke-academy');target.h=true;const hp=target.cur.hp;
+  attack(attacker,target,{id:'surpriseTest',n:'Ataque surpresa de teste',t:'atk',atk:5000,surprise:true,esc:[]});if(S.G.pend)S.G.pend.cb(null);
+  assert.equal(target.cur.hp,hp-6250,'Irmão do Gênio aumenta em 25% o dano surpresa depois de superar a DEF');
+}
+{
+  const [p,o]=duel();
+  assert.equal(reactionOf(p),1);assert.equal(canSense(p),false);
   o.hidden=true;
-  assert.equal(why(p,o,{id:'hiddenHit',n:'Ataque ao oculto',t:'atk',atk:1000,speed:1,esc:['ev']}),'','Sensorial permite localizar o oponente oculto');
-  act(p,sensor,o);
-  assert.match(why(p,o,{id:'hiddenHit',n:'Ataque ao oculto',t:'atk',atk:1000,speed:1,esc:['ev']}),/sensorial/,'sem Sensorial não pode localizar oponente oculto');
-  o.hidden=false;
-  assert.equal(reactionOf(p),0,'Sensorial é desativável e volta à reação base');
-  assert.equal(banEligible(sensor),false,'Sensorial não pode ser banido');
-  assert.equal(banEligible(CH.naruto.T.find(t=>t.id==='kunai')),false,'armamento não pode ser banido');
-  assert.equal(banEligible(CH.naruto.T.find(t=>t.id==='shadowClone')),true,'clones não são categoria proibida para o ban');
-  assert.equal(banEligible(CH.itachi.T.find(t=>t.id==='hearing')),false,'Sensoriamento Auditivo não pode ser banido');
-  assert.equal(banEligible(CH.shisui.T.find(t=>t.id==='tanto')),false,'Tantō é armamento e não pode ser banida');
+  assert.match(why(p,o,{id:'hiddenHit',n:'Ataque ao oculto',t:'atk',atk:1000,speed:1,esc:['ev']}),/sensorial/);
 }
 {
-  const [p,o]=duel(),strike={id:'hiddenAttack',n:'Ataque oculto',t:'atk',atk:1000,speed:1,esc:['ev']};
+  const [p,o]=duel('naruto','itachi'),strike={id:'hiddenAttack',n:'Ataque oculto',t:'atk',atk:1000,speed:1,esc:['ev']};
   p.hidden=true;
   assert.equal(escOpts(p,o,strike).length,0,'sem perceber/localizar o atacante oculto, não há reação');
-  o.on.sensor=99;
-  assert(escOpts(p,o,strike).some(x=>x.kind==='escape'),'Sensorial ativo permite reagir a um atacante oculto');
+  o.eyesClosed=true;o.on.hearing=99;
+  assert(escOpts(p,o,strike).some(x=>x.kind==='escape'),'sensorial próprio permite reagir a um atacante oculto');
   const [u,v]=duel('shisui','naruto'),visual=CH.shisui.T.find(t=>t.id==='shisuiGen');u.position='air';
   assert.match(why(u,v,visual),/contato visual/,'voo impede genjutsu visual sem exceção explícita');
   assert.equal(hasVisualContact(u,v,{id:'koto'}),true,'Kotoamatsukami contorna o requisito de contato visual');
@@ -232,25 +246,25 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [it,op]=duel('itachi','naruto'),hearing=CH.itachi.T.find(t=>t.id==='hearing');
   assert.match(why(it,op,hearing),/Feche os olhos/);
   it.eyesClosed=true;assert.equal(why(it,op,hearing),'');act(it,hearing,op);assert(canSense(it),'Sensoriamento Auditivo percebe presenças com os olhos fechados');
-  assert.equal(reactionOf(it),1,'Sensoriamento Auditivo concede reação nível 1 conforme esclarecimento do jogador');it.on.shar=99;assert.equal(reactionOf(it),3,'sensor auditivo não soma com Sharingan; prevalece o nível mais alto');
+  assert.equal(reactionOf(it),1,'Sensoriamento Auditivo mantém reação nível 1');it.on.shar=99;assert.equal(reactionOf(it),3,'sensor auditivo não soma com Sharingan; prevalece o nível mais alto');
 }
 {
-  const [p,o]=duel('naruto','shisui'),strike={id:'speedHit',n:'Ataque de velocidade',t:'atk',atk:1000,speed:1,esc:['v3']};
+  const [p,o]=duel('naruto','shisui'),strike={id:'speedHit',n:'Ataque de velocidade',t:'atk',atk:1000,speed:2,esc:['v3']};
   o.speed=2;
   assert(!escOpts(p,o,strike).some(x=>x.kind==='escape'),'sem reação suficiente, velocidade não permite reação');
-  o.on.sensor=99;
+  o.on.shar=99;
   assert(escOpts(p,o,strike).some(x=>x.kind==='escape'&&x.n==='Velocidade 3'),'Corpo Cintilante reduz em 1 o nível de velocidade de fuga');
 }
 {
-  const [p,o]=duel('itachi','naruto'),shar=CH.itachi.T.find(t=>t.id==='shar'),sensor=CH.itachi.T.find(t=>t.id==='sensor');
-  act(p,sensor,o);act(p,shar,o);
-  assert.equal(reactionOf(p),3,'Sensorial comum não soma com o nível do Sharingan');
+  const [p,o]=duel('itachi','itachi'),shar=CH.itachi.T.find(t=>t.id==='shar');
+  act(p,shar,o);
+  assert.equal(reactionOf(p),3,'Sharingan concede reação própria sem somar Sensorial universal');
   tick();assert(p.on.shar,'dōjutsu ocular permanece ativo sem duração/ manutenção explícita');
   act(p,shar,o);assert.equal(p.on.shar,undefined,'dōjutsu pode ser desativado');
   o.eyesLost=2;o.on.shar=99;
-  assert.equal(reactionOf(o),0,'cegueira total remove reação ocular');
+  assert.equal(reactionOf(o),1,'cegueira total remove reação ocular, mas mantém a reação base 1');
   assert.equal(canPerceive(p,o),false,'sem visão ou sensorial, o alvo cego não localiza o ataque');
-  o.on.sensor=99;assert.equal(canPerceive(p,o),true,'Sensorial permite perceber ataques mesmo cego');
+  o.on.hearing=99;assert.equal(canPerceive(p,o),true,'Sensorial auditivo permite perceber ataques mesmo cego');
 }
 {
   const [p,o]=duel('itachi','sasuke'),mg=CH.itachi.T.find(t=>t.id==='tsukuyomi');
@@ -290,7 +304,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
 {
   const [p,o]=duel('itachi','sasuke');
   const gen={id:'genSupplement',n:'Genjutsu suplementar',t:'atk',atk:0,ck:0,speed:1,esc:[],genjutsu:true};
-  const control={id:'bind',n:'Imobilização suplementar',t:'atk',atk:0,ck:0,speed:1,esc:[],controlledTurns:1};
+  const control={id:'bind',n:'Imobilização suplementar',t:'atk',atk:0,ck:0,speed:1,esc:[],controlledTurns:1,supplementary:true};
   attack(p,o,gen);
   assert.equal(p.atk,0,'Genjutsu suplementar não consome o ataque principal');
   assert.equal(p.genjutsuUsed,1);
@@ -315,7 +329,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
 {
   assert.deepEqual(CH.minato.st,{atk:35000,def:30000,hp:700000,ag:450000,ck:350000});
   assert.equal(CH.minato.shadowCloneLimit,2);
-  assert.equal(reactionOf(mk('minato',true,0)),0);
+  assert.equal(reactionOf(mk('minato',true,0)),1);
   const [p,o]=duel('minato','naruto');
   const strength=CH.minato.T.find(t=>t.id==='forca');act(p,strength,o);
   assert.equal(p.mx.atk,85000);assert.equal(p.mx.def,80000);assert.equal(p.cur.ck,347000);
@@ -327,7 +341,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   S.G=null;S.SEL.me='naruto';S.SEL.ai='sasuke';
 }
 {
-  const [p,o]=duel('naruto','minato');o.h=true;o.on.sensor=99;
+  const [p,o]=duel('naruto','minato');o.h=true;
   const strike={id:'testMinatoGuard',n:'Golpe de 35 mil',t:'atk',atk:35000,speed:1,esc:[]};
   const choices=escOpts(p,o,strike),coat=choices.find(x=>x.kind==='guard'&&x.tech.id==='colete');
   assert(coat,'Colete deve ser oferecido quando impede o golpe');
@@ -402,6 +416,93 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [last]=duel();last.izanamiTrapped=true;last.izanamiLosses=6;Math.random=()=>0.99;
   try{nextTurn();assert(last.izanamiSkip);assert.equal(last.izanamiLosses,7,'falhar no sétimo teste é o máximo de turnos perdidos');S.G.i=0;nextTurn();assert(!last.izanamiTrapped,'limite 8 liberta automaticamente no turno seguinte');assert(!last.izanamiSkip)}
   finally{Math.random=oldRandom}
+}
+
+{
+  for(const [key,ch] of Object.entries(CH))for(const t of ch.T)if(elementsOf(t).length)assert(Array.isArray(t.elements)&&t.elements.length,`${key}/${t.id} precisa declarar elements explicitamente`);
+  const cycle=[['fire','wind'],['wind','lightning'],['lightning','earth'],['earth','water'],['water','fire']];
+  for(const [strong,weak] of cycle){assert.equal(compareElementalPower([strong],[weak]).defenseFactor,.5,`${strong} deve reduzir pela metade a DEF de ${weak}`);assert.equal(compareElementalPower([weak],[strong]).attackFactor,.5,`${weak} deve ter ATK reduzido contra ${strong}`)}
+  assert.deepEqual(compareElementalPower(['fire'],[]),{attackFactor:1,defenseFactor:1,relation:'neutral'},'defesa não elemental não perde DEF');
+  assert.deepEqual(nonImmuneElements(['fire','wind'],['fire']),['wind']);assert(isCompletelyImmune(['fire'],['fire']));assert(!isCompletelyImmune(['fire','wind'],['fire']));
+}
+{
+  const [attacker,target]=duel('naruto','sasuke');target.sus=3;target.h=true;
+  const fire={id:'fireOnly',n:'Ataque de Fogo',t:'atk',atk:1e6,tg:15,speed:1,esc:[],elements:['fire']};
+  const hp=target.cur.hp;attack(attacker,target,fire);if(S.G.pend)S.G.pend.cb(null);assert.equal(target.cur.hp,hp,'Susanoo até Parcialmente Completo é imune ao componente Fogo');
+  attacker.atk=0;const mixed={...fire,id:'mixed',n:'Fogo e Vento',atk:5e5,elements:['fire','wind']};attack(attacker,target,mixed);if(S.G.pend)S.G.pend.cb(null);assert.equal(target.cur.hp,hp,'a natureza não imune permite a técnica, mas a potência não é duplicada nem ignora a DEF do Susanoo');
+  attacker.atk=0;attack(attacker,target,{...mixed,id:'mixedOverpower',atk:1e6});if(S.G.pend)S.G.pend.cb(null);assert.equal(target.cur.hp,hp-1e6,'o componente Vento permanece relevante e o ATK total original basta para superar a DEF');
+}
+{
+  const [audible,masked]=duel('itachi','naruto');audible.eyesClosed=true;const hearing=CH.itachi.T.find(t=>t.id==='hearing');act(audible,hearing,masked);masked.on.chakraMask=99;
+  assert(canSense(audible,1,masked),'Personificação de Chakra não burla sensoriamento auditivo');
+  assert.equal(reactionOf(mk('naruto',true,0)),1,'reação base permanece 1');
+}
+{
+  const [attacker,target]=duel('naruto','minato');target.h=true;
+  const fire={id:'fireStrike',n:'Ataque de Fogo',t:'atk',atk:60000,tg:15,speed:1,esc:[],elements:['fire']};
+  const options=escOpts(attacker,target,fire),wall=options.find(x=>x.tech?.id==='waterWall');assert(wall,'Parede de Água deve ser oferecida após aplicar a fraqueza Fogo contra Água');
+  const hp=target.cur.hp;attack(attacker,target,fire);const selected=S.G.pend.opts.find(x=>x.tech?.id==='waterWall');assert(selected);S.G.pend.cb(selected);assert.equal(target.cur.hp,hp,'DEF de Água 50.000 supera ATK de Fogo reduzido a 30.000');
+}
+{
+  const [attacker,target]=duel('naruto','minato'),coat=CH.minato.T.find(t=>t.id==='colete');
+  act(target,coat,attacker);assert.equal(defOf(target),40000,'Colete soma 10.000 à DEF corporal enquanto ativo');
+  const shieldedHP=target.cur.hp;attack(attacker,target,{id:'hit5',n:'Golpe 5k',t:'atk',atk:5000,speed:1,esc:[]});assert.equal(target.cur.hp,shieldedHP);assert(target.on.colete,'Colete persiste se a potência não supera sua própria DEF');
+  target.atk=0;attack(attacker,target,{id:'hit15',n:'Golpe 15k',t:'atk',atk:15000,speed:1,esc:[]});assert(!target.on.colete,'ataque acima da DEF própria do Colete o destrói, mesmo se a DEF base ainda impedir dano');
+  const [a,b]=duel('naruto','minato'),c=CH.minato.T.find(t=>t.id==='colete');act(b,c,a);const hp=b.cur.hp;b.h=true;attack(a,b,CH.naruto.T.find(t=>t.id==='kunaiThrow'));assert(S.G.pend);S.G.pend.cb(null);assert.equal(b.cur.hp,hp-5000,'Arremesso de Kunai atravessa Colete ao ignorar DEF corporal');assert(!b.on.colete,'Kunai especificada como penetrante destrói o Colete');
+}
+{
+  const dome=CH.minato.T.find(t=>t.id==='rockDome');assert(dome?.persistentDefense&&dome.defenseLayer==='external','Minato recebe Cúpula de Rocha persistente por possuir Doton');
+  const [attacker,target]=duel('naruto','minato'),ck=target.cur.ck;act(target,dome,attacker);const hp=target.cur.hp;assert.equal(target.cur.ck,ck-2000);tick();assert(target.on.rockDome,'Cúpula não tem manutenção e não expira no tick');
+  attack(attacker,target,{id:'weakHit',n:'Golpe 8k',t:'atk',atk:8000,speed:1,esc:[]});assert.equal(target.cur.hp,hp,'Cúpula bloqueia ataques até DEF 10.000');assert(target.on.rockDome);
+  target.atk=0;attack(attacker,target,{id:'breakDome',n:'Golpe 20k',t:'atk',atk:20000,speed:1,esc:[]});assert(!target.on.rockDome,'Cúpula quebra quando o ATK supera sua DEF');assert.equal(target.cur.hp,hp,'ataque que destrói a cúpula ainda pode ser contido pela DEF corporal');
+  target.atk=0;act(target,dome,attacker);const hp2=target.cur.hp;target.h=true;attack(attacker,target,{id:'breakDome2',n:'Golpe 50k',t:'atk',atk:50000,speed:1,esc:[]});if(S.G.pend)S.G.pend.cb(null);assert.equal(target.cur.hp,hp2-50000,'após romper a cúpula, o golpe é comparado com a DEF corporal');
+}
+{
+  const [p,o]=duel('itachi','itachi'),nails=CH.itachi.T.find(t=>t.id==='nails');p.turns=1;o.use.kaw=5;
+  assert.match(why(p,o,nails),/Trapaca|Trapaça/,'Paralisia dos Pregos não pode ser usada no primeiro turno sem fuga adequada');
+  o.eyesClosed=true;act(o,CH.itachi.T.find(t=>t.id==='hearing'),p);assert.equal(why(p,o,nails),'','Sensorial próprio + velocidade I permitem a fuga já no primeiro turno');
+  assert(escOpts(p,o,nails).some(x=>x.kind==='escape'&&x.n==='Velocidade 1'));
+}
+{
+  const [p,o]=duel('naruto','sasuke'),sabio=CH.naruto.T.find(t=>t.id==='sabio');act(p,sabio,o);act(p,sabio,o);
+  assert.equal(p.cd.sabio,3,'ao desligar, cooldown interno 3 compensa o tick do próprio turno');assert.match(why(p,o,sabio),/Recarga/);
+  tick();assert.equal(p.cd.sabio,2);assert.match(why(p,o,sabio),/Recarga/);tick();assert.equal(p.cd.sabio,1);assert.match(why(p,o,sabio),/Recarga/);tick();assert.equal(p.cd.sabio,0);assert.equal(why(p,o,sabio),'');
+  setMode(p,'sabio',1);p.on.sabio=1;tick();assert.equal(p.cd.sabio,2,'expirar pelo temporizador também inicia dois turnos completos de cooldown');
+}
+{
+  const [attacker,target]=duel('sasuke','naruto');target.diff=2;
+  const kunai=CH.sasuke.T.find(t=>t.id==='kunaiThrow'),opts=escOpts(attacker,target,kunai);
+  assert.equal(estimateDamage(target,5000,kunai),5000,'IA deve estimar dano direto no HP sem comparar com DEF corporal');
+  assert.equal(aiEsc(target,opts,5000,kunai)?.kind,'escape','IA deve reagir à Kunai, não tratá-la como dano inevitável ou ignorá-la');
+  const [a,b]=duel('sasuke','minato');b.on.rockDome=99;assert.equal(estimateDamage(b,5000,kunai),0,'proteção externa bloqueia Kunai se sua DEF supera o arremesso');
+}
+{
+  const [f,o]=duel('naruto','sasuke');f.h=false;f.diff=2;f.turns=1;S.G.order=[0,1];S.G.i=0;
+  const expensive={id:'sensorHighCost',n:'Sensor avançado caro',t:'flag',sensor:true,sensorLevel:5,ck:5000},cheap={id:'sensorHighCheap',n:'Sensor avançado barato',t:'flag',sensor:true,sensorLevel:5,ck:1000};CH.naruto.T.push(expensive,cheap);
+  try{aiTurn(f,o);assert(f.on.sensorHighCheap,'IA Difícil escolhe o menor custo entre sensores de nível empatado');assert(!f.on.sensorHighCost);assert.equal(f.atk,0,'IA usa sua primeira ação para ativar o sensor, mesmo havendo ataques disponíveis')}finally{CH.naruto.T.splice(CH.naruto.T.indexOf(expensive),2);S.G=null}
+}
+
+{
+  const [naruto,target]=duel('naruto','sasuke');
+  const fox=CH.naruto.T.find(t=>t.id==='rasFox'),claw=CH.naruto.T.find(t=>t.id==='nineClaw');
+  assert.match(why(naruto,target,fox),/Requer Manto/,'Rasengan da Raposa Demoníaca exige transformação de Kurama');
+  assert.match(why(naruto,target,claw),/Requer chakra de Kurama/,'Garra exige chakra de Kurama');
+  act(naruto,CH.naruto.T.find(t=>t.id==='manto1'),target);
+  assert.equal(fox.atk(naruto),200000,'Rasengan da Raposa soma o bônus do Manto sem duplicar o ATK-base');
+  assert.equal(claw.atk+naruto.mx.atk,400000,'Garra soma seu ATK fixo ao ATK atual/transformado');
+  const hp=target.cur.hp;target.h=true;attack(naruto,target,claw);S.G.pend.cb(null);
+  assert.equal(naruto.cur.ck,55e4-11000,'Garra cobra 11.000 CK após o Manto elevar a reserva em 100.000');
+  assert.equal(naruto.cur.ag,5e5-15000,'Garra cobra 15.000 AG após o Manto elevar a reserva em 100.000');
+  assert.equal(target.cur.hp,hp-400000,'Garra atinge HP direto, sem ignorar escudos externos');
+  assert.match(why(naruto,target,CH.naruto.T.find(t=>t.id==='rasFox')),/Já atacou/,'Garra consome a ação principal');
+}
+{
+  const [sasuke,target]=duel('sasuke','naruto');
+  const fire=CH.sasuke.T.find(t=>t.id==='gbfSasuke');
+  assert(fire);assert.equal(fire.rk,'A');assert.equal(fire.atk,50000);assert.equal(fire.ck,3000);assert.equal(fire.maxTargets,15);assert.equal(fire.controlledTurns,2);assert.equal(cooldownOf(fire),1);
+  target.h=true;const hp=target.cur.hp;attack(sasuke,target,fire);assert.equal(sasuke.cd.gbfSasuke,2,'recarga rank A de 1 turno é iniciada ao atacar');S.G.pend.cb(null);
+  assert.equal(target.cur.hp,hp-50000,'Bola de Fogo causa dano quando supera a DEF corporal');assert.equal(target.controlled,2,'Bola de Fogo atordoa por dois turnos ao atingir');assert.equal(sasuke.atk,1,'Bola de Fogo consome a ação principal por ser ataque com efeito de atordoamento');
+  assert.match(why(sasuke,target,{id:'secondAttack',n:'Segundo ataque',t:'atk',atk:50000,speed:1,esc:[]}),/Já atacou/,'Sasuke não pode emendar outro ataque no mesmo turno');
 }
 
 console.log('Todos os testes rápidos do motor passaram.');
