@@ -18,7 +18,7 @@ function advancedSensorLevel(f){return activeSensors(f).filter(t=>!t.commonSenso
 export function canSense(f,required=1,target=null){return activeSensors(f,target).some(t=>(t.sensorLevel||1)>=required)}
 export function reactionOf(f){let r=f.baseReaction??1;if(f.eyesLost<2)for(const k in f.on){if(k=='shar')r=Math.max(r,3);if(k=='mang'||k=='prev')r=Math.max(r,4);if(MOD[k]&&MOD[k].react)r=Math.max(r,MOD[k].react)}return Math.max(r,advancedSensorLevel(f))}
 export function hasNature(f,nature){return CH[f.key].T.some(t=>t.id!==`rockDome`&&elementsOf(t).includes(nature))}
-export const upOf=t=>t.up||(t.t=='mode'&&MOD[t.id].up)||(t.t=='flag'&&FLAG[t.id].up)||(t.t=='sus'&&SUS[t.s].up)||null;
+export const upOf=t=>t.up||(t.t=='mode'&&MOD[t.id]?.up)||(t.t=='flag'&&FLAG[t.id]?.up)||(t.t=='sus'&&SUS[t.s]?.up)||null;
 export const escList=(f,t)=>f.on.rastro&&f.key=='shisui'&&t.t=='atk'&&t.fis&&t.esc.length?['v4']:t.esc||[];
 export const cst=(f,t,k)=>(t[k]||0)*(t.t=='clone'?(t.count||1):1)*(k=='hp'&&f.key=='itachi'&&t.mg?2:1);
 export const cooldownOf=t=>t.cd??({S:1,SS:2,SSS:3}[t.rk]||0);
@@ -65,6 +65,9 @@ export function why(f,o,t){
  if(f.cd[t.id]>0)return'Recarga: '+f.cd[t.id]+' rodada(s)';
  if(t.max&&(f.use[t.id]||0)>=t.max)return'Limite de usos';
  if(t.t=='atk'&&t.needsKunai&&!f.on.kunai)return'Requer Kunai empunhada';
+ if(t.maleOnly&&o&&CH[o.key].gender!=='male')return'Só funciona contra alvos masculinos';
+ if(t.ambush&&!o?.on.distracted)return'Requer que o alvo tenha sido distraído';
+ if(t.requiresMantoZero&&!f.on.mantoZero)return'Requer Manto de Zero Caudas ativo';
   if(f.turns<=1){if(t.t1===false)return'Trapaça no 1º turno';
   if(t.t=='atk'&&t.controlledTurns&&o){const power=val(t.atk,f)+(t.fis?f.mx.atk:0),bodyCanWithstand=!t.directHp&&!t.passDef&&!t.piercesBodyArmor&&power<=defOf(o);if(!bodyCanWithstand&&!hasListedEscapeNow(f,o,t))return'Trapaça no 1º turno: o alvo não possui escape válido para esta imobilização'}
   if(t.t=='atk'){const e=escList(f,t);if(e.length==0||e.every(x=>/^v([3-9])/.test(x)))return'Trapaça no 1º turno: sem escape possível'}}
