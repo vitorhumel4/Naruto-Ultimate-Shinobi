@@ -115,6 +115,58 @@ Itens com ficha incompleta, efeito não definido, colaboração/equipe, selament
 - **Super Luz do Pé (s51):** mixed; Atk 80.000 (N.U), Ag 2.000, 1 alvo, velocidade 1 e soma com Taijutsu, porém sequência de chutes, deslizamento e estado aéreo não são resolvidos.
 - **Transferência de Chakra (s52):** transfere a outras pessoas, não rouba; 1v1 não tem receptor aliado/pool transferível. Rank B; CK 10.000 (U); até 5 pessoas; recarga 1 turno; curto alcance; melhoria até 100.000. Quantidade efetivamente transferida e U ambíguos.
 - **Auréola da Ventania do Estilo Calor (s53):** depende de aliado, múltiplos usuários, ataque ao aliado, alvo marcado e troca Hiraishin; Rank SSS; Ck 10.000 por todos; uma vez/luta; escape reação 6 + Vel 6. “Grande dano” sem valor.
+- **Rasengan da Raposa Demonímodo sábio.
+- **Super Rasengan Gigante (Choodama Rasengan; descrição: Chou Oodama Rasengan):** mixed; ataque individual quantificado aproveitável, mas defesa/contra-ataque e movimentação/escapes adicionais sem regra. Rank SS; ATK 350.000 (N.U); CK 20.000; alvo único; recarga 1.
+
+## s25, s27–s39 — técnicas, selos, modos e efeitos condicionais
+- **Combo da Besta com Cauda: Rajin:** clone, vários ataques e até 10 alvos; sem dano individual ou definição de “rajin”; CK 10.000; paralisia 1 turno.
+- **Combo da Besta com Cauda: Rasengan:** dependência da paralisia e modo ativo, 10 alvos; Rank SS; ATK 500.000; CK 20.000; máx. 3/luta.
+- **Selo de Contrato:** selamento/controle de invocação; Rank S; Ag 1.000; Ck 5.000.
+- **Cabeça: Biju:** modo Kurama, aliados, imunidades e efeitos/HP não especificados; Rank SS; Atk/Def 450.000; CK 15.000 ativar e 5.000 manter.
+- **Biju dama 1m:** menção sem ficha ou efeito autônomo; “1m” ambíguo.
+- **Técnica do Clone da Sombra de Shuriken:** milhares de projéteis, 25 alvos, queda e defesas/escapes sem regra completa; Rank A; Atk 150.000; Ag/Ck 5.000; recarga 1.
+- **Braços de Chakra Defensivo:** defesa frontal e até 3 protegidos/equipe; Def 50.000; CK 4.000 moldar, 5.000 criar.
+- **Braços de Chakra Monstruoso:** até 5 alvos; Atk 100.000; CK 6.000 moldar, 8.000 criar.
+- **Braços de Chakra Monstruoso Defensivo:** defesa multilateral depende de direções/posições; Def 120.000; CK 7.000 moldar, 9.000 criar.
+- **Esmagamento dos Braços Demoníaco:** agarrar, subterrâneo, impedir voo e morte instantânea sem sistema; CK 5.000/7.000 moldar/criar.
+- **Braços de Chakra Subterrâneo:** posição subterrânea/teleporte e escapes especiais; Atk 50.000; CK 4.000/5.000.
+- **Impulso dos Braços de Chakra:** estado aéreo/imunidade a curto-médio alcance; CK 8.000/10.000; duração “1/1 turno”.
+- **Redirecionamento dos Braços de Chakra:** reposicionamento e ataque/escape sem destino/regras; CK 7.000/8.000.
+- **Aproximação dos Braços de Chakra:** compõe braço com outros ataques sem regra de combinação; CK 5.000/6.000.
+- **Remoção de Terreno dos Braços de Chakra:** terreno e prevenção de inundação; 3.000/4.000 CK por pedra, máximo 20.
+- **Projétil do Terreno:** pedras por ataque, posições e defesa frontal; Atk 10.000 e AG 3.000 por pedra; velocidades 10=1, 15=2, 20=3.
+- **Cesto de Compra Destruidor:** invocação acima do alvo, dano em área e posição; Rank SS; CK 10.000; 3 usos; aguardar 1 turno após desinvocar.
+- **“toupeira cintilação mais rápidas que a comum, teleportes” (texto riscado; nome de técnica não declarado):** fragmento riscado e incompleto, sem parâmetros.
+- **Influência de Chakra da Besta com Cauda — variante de Kurama:** modificador de outro ataque e requisito de técnica/chakra ativa sem mecanismo composto; Rank SSS; CK 10.000 por técnica; ATK +250.000; regras de velocidade 3/+1 preservadas.
+- **Balanço Destrutivo ~ATT~:** mixed; ataque pode ser individual, mas defesa/colisão, área, voo, posições e condições de manto não cabem plenamente. Rank S/R; Atk 300.000; Ag 20.000; médio alcance; cooldown 2.
+- **Selo de Quatro Símbolos; Card Selamento; Card Recipiente:** selamento/recipiente sem sistema; ranks/custos: fórmula sem rank/custo próprio; Card Selamento Rank SSS CK 20.000; Card Recipiente Rank SSS AG 1.000.
+- **Quatro Formações Vermelhas Yang:** barreira, captura, aliados, clones sustentadores e campo; Rank SSS; Ck 50.000/turno; captura 5 turnos; 2 usos/partida.
+- **Rasengan:** mixed; ataque individual 50.000/Ck 5.000 cabível, mas contra-ataque e bloqueios por classe/limiar não suportados; Rank A; alvo único.
+- **Técnica de Apagar Memória — versão de Minato:** fórmula no solo, alvos sobre campo e esquecimento de jutsus; Rank S; CK 5.000; até 15 alvos; recarga 1; 2 usos/card.
+- **Liberação de relâmpago: Overdrive:** mixed; modo +1 velocidade/reação e custo representáveis, mas regras especiais de fuga/taijutsu não estão integradas. Rank B; 3.000 CK ativar, 1.000/turno.
+- **Overdrive: descarga elétrica:** gatilho de proximidade/ataque e dano reativo sem sistema de distância/reação; dano 2.000.
+
+## s40 — Disponíveis
+Itens com ficha incompleta, efeito não definido, colaboração/equipe, selamento, campo ou ambiguidade de parâmetros permanecem pendentes: **Daburu Dassō: Carregar; Daburu Dassō: Empurrão; Formação das Cordas de Luz; Multi-Formação das Cordas de Luz; Transferência de Chakra (Rank A; Ck 10.000 P/Pessoa); Antídoto; Bomba de Fumaça; Bomba de Fumaça Mineral; Bomba de Fumaça Venenosa; Bomba de Gelo; Bomba de Luz; Bomba de Pimenta; Etiqueta de Selamento; Bloqueio da Katana; Kenjutsu: Ataque a Pontos Vitais; Bloqueio da Kunai; Bloqueio da Lâmina; Lançador de Shuriken; Makibishi; Selo Carneiro: Baku; Rádio; Técnica da Capa Invisibilidade; Barreira de Selamento; Toque do Fuinjutsu Vermelho; Preparação do Selo do Fuinjutsu Vermelho; Bunshin no Jutsu; Concentração de Chakra: Retorno; Genjutsu de Invisibilidade; Kai (Genjutsu -Cancelar); Kawarimi; Técnica de Transformação; Técnica do Deslocamento Instantâneo (Cintilação) (esta ocorrência: dois custos Ck 500 e Ck 1.000 sem função, exige deslocamento/velocidade); Técnica de Ocultação com Camuflagem; Ataque Contra Pontos Fracos; Evasiva; Formação Manji; Imobilização Corporal; Impulso; Taijutsu: Kotei-ka (Imobilização de Taijutsu); Taijutsu: Kaitai; Taijutsu: Torção; Talhada de Corte Aprisionador; Talhada de Mãos Nuas (HP 3.000 ao alvo, mas dano/cura ambíguo); Megazord Movimentos; Técnica de Ocultar-se na Garganta; Devorar e Digerir; Team-Combo Kizuma; Team-Fatiar!; Team-Triolokick; Onda da Água Selvagem: Técnica de Afastamento; Suiton: Onda de Água Selvagem (U indefinido); Fuuton: Queda Vendaval; Kunai de Vento (U e dois custos CK); Raiton: Flash do Terremoto Relâmpago (passivo sem gatilho); Raiton: Onda de Inspiração (U indefinido); Doton: Parede de Lama (U indefinido).**
+
+## s41–s49 — selamento, detecção, modos e técnicas compostas
+- **Selo de Quatro Símbolos (Ashina) / Técnica de Selamento Uzumaki:** divergência de nomes; fórmula no campo e selamento, voo como escape; Rank SSS; Ag 1.000; Ck 20.000.
+- **Cintilação + Sensorial de Ck:** anotação sem determinar se combinação, requisito ou fichas distintas.
+- **Sensoriamento Terrestre:** sem alcance, duração ou efeito operacional; requer solo/posições/armadilhas; Rank A; 2.000 CK/uso.
+- **Modo de Chakra do Nove-Caudas:** bônus numéricos compatíveis, mas imunidade Katon, névoa e redução de taijutsu exigem sistema; sem duração. ATK/DEF/HP/AG/CK +500.000.
+- **Modo Kurama (Versão 2):** duração de Minato ambígua e defesas especiais sem sistema; ATK/DEF/HP/AG +600.000; CK +700.000; oito turnos atribuídos a Naruto.
+- **Selo Consumidor do Demônio Morto; Braço Amaldiçoado do Deus da Morte; Corte do Shinigami; Braços Deteriorando; Máscara Shinigami; Selo Consumidor do Demônio Morto: Liberar:** cadeia de invocação/selamento de almas, imobilização, extração, membros, contagem de vida e múltiplos alvos não suportada. Preservar números: preparação CK 50.000, até 2 turnos; após selamento vida até 3 turnos; braço Rank SSS, extração 1 turno, usuário 2 turnos de vida; deterioração −10.000, −20.000, −30.000 HP por turnos; máscara AG 1.000; liberar CK 30.000 e HP −10.000/turno, até 3 turnos. Há divergência de 2 versus 3 turnos de vida entre entradas.
+- **Técnica do Deslocamento Instantâneo (Cintilação) (s45):** mixed; motor tem escape Cintilação mas custo/regra não corresponde aos declarados, e movimento não tem posição. Rank A; Ag 1.000; Ck 500 e 1.000; velocidades 1/2; limite “menos de 15 alvos”.
+- **Flash Amarelo (Técnica de Deslocamento Instantâneo Dourado):** movimento sem ação/estado genérico de velocidade 6; não presumir teleporte Hiraishin. Rank SS; CK −10.000/uso; exige Modo de Chakra do Nove-Caudas; recarga 1 turno.
+- **Liberação do Selo de Teletransporte de Quatro Cantos:** depende de invocações sapos e retorno/reinvocação; Rank SS; CK 5.000.
+- **Super Rasengan Supergigante (Chou Chou Odama Rasengan / Chou Chou Oodama Rasengan):** mixed; ataque individual básico é possível, mas 10 alvos, absorção/imobilização, subterrâneo/sensor e repulsão/DEF ambíguas. Rank SS; ATK 725.000; CK 70.000.
+- **Infusão de Energia Natural (Kurama); Transferência de Energia Natural (Kurama):** recuperação/transferência CK por turno, limites e vantagem referida sem mecânica; +50.000 CK/turno; três usos na infusão.
+
+## s50–s54 — fichas ausentes ou incompletas
+- **Auréola da Ventania do Estilo Calor; Rasengan da Raposa Demoníaca; Barragem de Bijuu; Bomba Bijuu; Corte de Ar Celestial Tipo Zero; Espaço-Tempo: Rajada Rasengan; Espada Relâmpago Instantânea; Fórmula do Selo de Oito Trigramas; Fuuinjutsu: Transferência de Bijuu; Konoha: Milhares de Mãos de Hokage Verdadeiras; Mestre e Aluno: Rasengan; Movimento de Pinça; Raijin Voador: Flash Furacão do Espaço-Tempo Etapas Sequenciais: Estilo Zero; Rasengan do Pai com Filho; Rasengan Final Supremo; Super Luz do Pé; Técnica da Formação do Trovão Voador; Transferência de Chakra; Trindade; Verdadeiro: Rasengan Final Supremo; Kunai do Raijin Voador; Pedestal de Cerimônia; Sino:** resultado de busca sem ficha transcrita/sem parâmetros. Ambiguidade: nomes isolados não determinam mecânica. “Super Luz do Pé” e “Auréola…” têm fichas em seções posteriores, mas essas ocorrências de índice não constituem fichas adicionais.
+- **Super Luz do Pé (s51):** mixed; Atk 80.000 (N.U), Ag 2.000, 1 alvo, velocidade 1 e soma com Taijutsu, porém sequência de chutes, deslizamento e estado aéreo não são resolvidos.
+- **Transferência de Chakra (s52):** transfere a outras pessoas, não rouba; 1v1 não tem receptor aliado/pool transferível. Rank B; CK 10.000 (U); até 5 pessoas; recarga 1 turno; curto alcance; melhoria até 100.000. Quantidade efetivamente transferida e U ambíguos.
+- **Auréola da Ventania do Estilo Calor (s53):** depende de aliado, múltiplos usuários, ataque ao aliado, alvo marcado e troca Hiraishin; Rank SSS; Ck 10.000 por todos; uma vez/luta; escape reação 6 + Vel 6. “Grande dano” sem valor.
 - **Rasengan da Raposa Demoníaca (s54):** Ataque 100k (N.U.), Chakra 10k, requer manto de uma cauda ativo e pode até três; N.U. e soma com manto não definidos, e só há parâmetros citados para o Manto de Uma Cauda.
 
 
