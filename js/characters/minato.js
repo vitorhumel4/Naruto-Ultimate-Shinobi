@@ -5,10 +5,12 @@ const attack=(id,n,rk,atk,cost={})=>A(id,n,rk,{atk,...cost});
 const restore=(id,n,restoreValues,cost,max,desc)=>({id,n,rk:'S/R',t:'restore',restore:restoreValues,...cost,max,noai:true,desc});
 
 const MINATO=[
- {id:'forca',n:'Força Sobre-Humana',rk:'A',t:'mode',ck:3000,grp:1,desc:'Aumenta ATK e DEF em 50.000. Custa 3.000 CK para ativar e 1.000 CK por turno. Favorece o combate de curta distância.'},
- attack('rasenganMinato','Rasengan','A',50000,{ck:5000,esc:['ev'],desc:'Ataque individual básico de 50.000 ATK por 5.000 CK. O contra-ataque/defesa especial da ficha não está modelado.'}),
- attack('rasgMinato','Rasengan Gigante (Ōdama Rasengan)','A',200000,{ck:10000,esc:['ev'],desc:'Ataque individual de 200.000 ATK; custa 10.000 CK e pode ser evitado com Evasiva.'}),
- attack('chakraArm','Braços de Chakra Ofensivo','A',50000,{ck:8000,esc:['ev'],desc:'Lança um braço de chakra contra um alvo: ATK 50.000. O custo de moldar (3.000 CK) e criar (5.000 CK) é cobrado junto nesta versão; alcance/escapes adicionais da ficha não são simulados.'}),
+         {id:'forca',n:'Força Sobre-Humana',rk:'A',t:'mode',ck:3000,grp:1,desc:'Aumenta ATK e DEF em 50.000. Custa 3.000 CK para ativar e 1.000 CK por turno. Favorece o combate de curta distância.'},
+     {id:'sabio',n:'Modo Sábio',rk:'SS',t:'mode',ck:0,grp:1,modeDuration:3,desc:'Aumenta ATK, DEF, HP, AG e CK em 250.000 por 3 turnos; reação nível 5 e recarga de 2 turnos, com os mesmos bônus do Modo Sábio do Naruto.'},
+     {id:'sensorSabio',n:'Sensor Sábio',rk:'S/R',t:'flag',ck:1000,sensor:true,sensorLevel:5,req:f=>f.on.sabio?0:'Requer Modo Sábio ativo',desc:'Ativação normal separada, custa 1.000 CK e concede sensoriamento nível 5 para detectar alvos ocultos. Permanece ativo enquanto o Modo Sábio estiver ativo e é encerrado junto com ele; não pode ser usado como reação.'},
+     attack('rasenganMinato','Rasengan','A',50000,{ck:5000,esc:['ev'],desc:'Ataque individual básico de 50.000 ATK por 5.000 CK. O contra-ataque/defesa especial da ficha não está modelado.'}),
+     attack('rasgMinato','Rasengan Gigante (Ōdama Rasengan)','A',200000,{ck:10000,esc:['ev'],desc:'Ataque individual de 200.000 ATK; custa 10.000 CK e pode ser evitado com Evasiva.'}),
+     attack('chakraArm','Braços de Chakra Ofensivo','A',50000,{ck:8000,esc:['ev'],desc:'Lança um braço de chakra contra um alvo: ATK 50.000. O custo de moldar (3.000 CK) e criar (5.000 CK) é cobrado junto nesta versão; alcance/escapes adicionais da ficha não são simulados.'}),
  guard('colete','Colete','S/R',10000,{ag:2000,persistentDefense:true,defenseLayer:'body',breakOnArmament:true},'Defesa corporal persistente de 10.000; custa 2.000 AG para ativar e não exige manutenção. Soma 10.000 à DEF corporal enquanto ativo; é destruído por ataque com potência maior que sua própria DEF ou por armamento que burle esta proteção.'),
  attack('katanaMinato','Katana','S/R',15000,{ag:500,esc:['ev'],desc:'Ataque individual de 15.000 ATK; custa 500 AG.'}),
  attack('chakraBlades','Lâminas de Chakra de Konoha','S/R',10000,{ag:4000,ck:10000,esc:['ev'],desc:'Ataque individual de 10.000 ATK; custa 4.000 AG e 10.000 CK.'}),
