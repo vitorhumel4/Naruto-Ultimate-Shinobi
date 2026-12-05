@@ -16,13 +16,13 @@ Atualizado para a nova versão com base nas regras fornecidas. Itens marcados co
 - Cadastrar Minato Namikaze com ATK 35.000, DEF 30.000, HP 700.000 (350.000 antes do dobro), AG 450.000 e CK 350.000.
 - Definir o limite de clones das sombras de Minato como 2, sem alterar o limite de clones já definido para os outros personagens.
 
-## [x] Reação e sistema sensorial
+## [x] Reação e sistema sensorial — regra vigente
 
-- Todos começam com reação 0.
-- O Sensorial comum é universal, custa 1.000 CK, é uma ativação normal (nunca uma reação), concede +1 reação e permanece ativo indefinidamente até ser desativado ou a luta terminar.
-- Sensoriais superiores concedem somente seus próprios níveis de reação; capacidades sensoriais não se somam entre si.
-- Sensoriamento Auditivo Instintivo do Itachi concede reação nível 1; usa o nível máximo e não soma com outros sensoriais.
-- Para escapar de ataque com velocidade/reação exigida, o defensor precisa ter reação suficiente. Sem percepção/localização do ataque ou do inimigo oculto, não pode reagir. Sensoriais previnem ocultação seguida de surpresa, salvo exceções explícitas da ficha; Camaleão de Nagato exige pelo menos Sensor do Modo Sábio.
+- **Todos começam com Reação 1.** Esta decisão posterior substitui a anotação antiga de Reação 0.
+- O Sensorial Comum universal foi removido; não se soma reação por uma técnica sensorial universal.
+- Sensoriais próprios concedem a reação definida para cada ficha; sensores diferentes não se somam, prevalece o maior nível, salvo exceção expressa.
+- Reação não identifica oponentes ocultos. Para localizá-los, é necessário sensorial específico, dōjutsu ou outro método da ficha.
+- Para escapar de ataque com velocidade/reação exigida, o defensor precisa ter Reação suficiente e perceber/localizar o ataque. Sensoriais previnem ocultação seguida de surpresa, salvo exceções explícitas da ficha.
 
 ## [x] Regras de alcance, percepção e visibilidade
 
@@ -87,8 +87,74 @@ Atualizado para a nova versão com base nas regras fornecidas. Itens marcados co
 ## [x] Patch 01/12/2026 — sensor, Modo Sábio, IA e trapaça
 
 - Personificação de Chakra burla somente sensores comuns de chakra; não burla audição nem outros tipos de percepção.
-- Sensorial comum concede +1 de reação cumulativo com o maior nível dos demais sensores; entre os demais sensoriais, usar apenas o maior nível.
-- IA Difícil ativa no primeiro turno o sensor disponível de maior nível; em empate, escolher o menor custo e priorizar a ativação à oportunidade de atacar naquele turno.
+- A regra antiga de Sensorial Comum universal e de sua soma com outros sensores foi substituída: não há Sensorial Comum universal, e todos começam com Reação 1.
+- IA Difícil não deve procurar nem ativar um sensor universal inexistente; sensoriais próprios continuam sujeitos à ficha e à oportunidade estratégica.
+- Modo Sábio tem cooldown de 2 turnos após ser desativado ou expirar. A futura exceção de clones enviados ao Monte Myōboku depende de regras de clones/dimensões e não será simulada no modo atual.
+- IA deve reconhecer que ataques que ignoram DEF corporal ainda podem ser defendidos por barreiras e proteções externas disponíveis; avaliar arremesso de Kunai/armamentos conforme a DEF relevante, não como dano inevitável.
+- Ilusão Demoníaca: Paralisia dos Pregos exige sensorial e velocidade nível I para fugir, e é uma imobilização suplementar combinável com outro ataque. A regra de trapaça do primeiro turno impede lançá-la se o oponente não tiver escape adequado naquele primeiro movimento. Efeitos de controle em ataques comuns (como a Bola de Fogo de Sasuke) não tornam o ataque suplementar.
+
+## [~] Patch 01/12/2026 — expansão de técnicas compatíveis de Naruto e Sasuke
+
+- **Naruto — Rasengan da Raposa Demoníaca:** ATK base de 100.000 representado pelo ATK atual de Naruto (base + bônus do modo), CK 10.000 e requisito de Manto de Uma Cauda. A ficha permite até 3 caudas, mas o protótipo só tem o Manto de Uma Cauda; outras gradações continuam pendentes.
+- **Naruto — Garra da Nove-Caudas:** ATK 200.000 mais ATK atual, CK 11.000, AG 15.000, requer chakra de Kurama e causa dano direto ao HP sem ignorar escudos externos. Mutilação/perda de membros não é simulada.
+- **Sasuke — Estilo Fogo: Técnica da Grande Bola de Fogo:** ATK 50.000, CK 3.000, até 15 alvos (representados por clones/alvo principal no modelo atual), atordoa por 2 turnos ao atingir e tem 1 turno de cooldown. Disparo pelo Susanoo e combate com 15 adversários reais não são simulados.
+- Continuar adicionando técnicas das fichas somente quando atributos, custos, requisitos e efeito puderem ser representados sem inventar regras. Não presumir suporte a múltiplos combatentes.
+- Ataques em área/frontal/multilateral verdadeiros, defesa para três aliados além do usuário, teleportes/dimensões, sistema completo de armamentos e ataques de valor ilimitado ficam para uma etapa de arquitetura, pois o estado atual só mantém dois combatentes e não calcula posições/direções/equipes.
+
+## Validação deste patch
+
+- `node tests/engine-smoke.mjs`: passou (“Todos os testes rápidos do motor passaram.”).
+- `node --check` em todos os módulos JavaScript modificados e `git diff --check`: passaram.
+- Não foi criado commit, push nem novo ZIP nesta etapa; as alterações locais pré-existentes foram preservadas.
+
+## Patch atual — IA estratégica e conclusão parcial do piloto [x]
+
+**Objetivo:** melhorar as decisões da IA sem alterar atributos, dano, custos, limites de clones, escapes, regras de Genjutsu, cooldowns ou mecânicas de combate. As mudanças devem ser de avaliação/seleção de ações e conteúdo aprovado do piloto.
+
+### Escopo de IA (conforme anexo `pasted_content.txt`)
+
+- Revisar prioritariamente `js/engine/battle.js`, `js/engine/rules.js`, `js/engine/combat.js`, técnicas compartilhadas e fichas.
+- Criar pontuação estratégica que considere dano esperado, imobilização, dano contínuo, vulnerabilidade, custo de CK, escapes possíveis, resistências e imunidades. Genjutsu com ATK 0 pode ter valor estratégico pelo efeito.
+- Fazer a IA avaliar clones quando o oponente possui Genjutsu ou ataques multi-alvo, respeitando um teto prudente de proteção, recursos e limite individual.
+- Ensinar avaliação de Genjutsu, controle, técnicas de preparação e combinações; não tentar Genjutsu contra alvos imunes/protegidos ou com escapes/resistências que o invalidem.
+- Dar preferências estratégicas leves sem restringir o repertório: Naruto/clone; Sasuke/Sharingan, Genjutsu e Raiton; Itachi/Genjutsu e Mangekyō; Shisui/Genjutsu; Minato/eficiência.
+- Preservar diferenças de dificuldade: Fácil simples/mais aleatória; Médio reconhece oportunidades; Difícil considera combinações, recursos e consequências. Não conceder bônus artificiais de atributos.
+- Investigar e corrigir repetição improdutiva considerando a chance de escape e o valor de efeitos sem dano.
+
+### Investigação de empates Uchiha na Difícil
+
+- Reproduzir com seed fixa e registrar o log completo para Sasuke × Shisui, Sasuke × Itachi e Shisui × Itachi. Investigar especialmente empates em que o HP percentual termina idêntico após 40 rodadas.
+- Reprodução inicial: Sasuke × Shisui, seed `20365402`, repetia “escapa com Cintilação” / “usa Dragão de Fogo” até 40 rodadas. Após tornar escapabilidade relevante à escolha de preparações, a reprodução não encontrou empate nos três pares Uchiha nos seeds base testados; a matriz maior ainda valida a taxa.
+- Se logs adicionais mostrarem que a IA realmente não encontra ataque viável que passe, ensinar o uso de Taijutsu/ataque físico e a aplicação de Susanoo conforme as opções existentes na ficha e as regras atuais. Não presumir que Susanoo seja ataque se a ficha o define como defesa/modo.
+- Manter atributos e valores de técnicas intactos durante a investigação.
+
+### Validação quantitativa e demais tarefas
+
+- Simulações seedáveis elevadas para **50 partidas por confronto e dificuldade**, com lados/slots alternados.
+- Considerar empates separadamente para cada par de personagens em cada dificuldade. Com 50 jogos, **mais de 20% significa 11 ou mais empates**; nesse caso a suíte deve terminar com falha. Empates de igualdade de HP após 40 rodadas devem ser destacados como possível travamento.
+- As fichas oficiais e loadout completo de ambas as fases ainda precisam de confirmação final; não presumir que os quatro efeitos abaixo esgotem Naruto País das Ondas.
+- Kai genérico cadastrado para cancelar Genjutsu até Rank A pelo mesmo custo de CK; aliados não são representados no 1v1.
+- Ataque Inesperado cadastrado após confirmação do usuário: exige Jutsu Sexy como distração; o defensor precisa de Reação 2 para acessar os escapes previstos (evasiva/Kawarimi), até 3 usos; cobra 800 AG mais os custos próprios do golpe selecionado; clone executor consome 1 Clone das Sombras. Combate em múltiplos atores permanece fora do modelo.
+- Mega Rugido cadastrado com ATK atual +10.000, 5.000 CK, curto alcance, Manto de Zero Caudas e cooldown 1; opção de reação bloqueia projéteis de armamento. O ataque continua sujeito às reações já existentes.
+- As passivas **Improviso Puro** e **Teimosia Inquebrantável** permanecem: a primeira funcional; a segunda depende de aliado e não dispara no 1v1.
+- Smoke tests do motor passaram após as correções. A matriz completa seedada passou: 3.150 partidas, 50 por confronto/dificuldade, nenhum timeout e nenhum par acima de 10 empates. No piloto Naruto País das Ondas × Sasuke Academia, Difícil, foram 43 vitórias de Naruto, 0 de Sasuke e 7 empates (14%); o limite de empate passa, embora reste espaço para reduzir confrontos sem dano.
+- A interpretação do escopo foi confirmada pelo usuário; nenhum atributo, valor de dano, custo aprovado, limite de clones, regra geral de escape, regra de Genjutsu ou cooldown foi alterado. O código corrigiu a aplicação do requisito de Reação 2 ao defensor no Ataque Inesperado e impediu que Kai fosse oferecido contra Izanami, que não pode ser dissipado.
+
+
+### Resultado quantitativo desta rodada
+
+- `node tests/engine-smoke.mjs`: passou.
+- `node tests/simulate-battles.mjs`: passou com 3.150 partidas, 0 partidas incompletas/timeouts e nenhum confronto/dificuldade acima de 10 empates.
+- A matriz completa e os placares por matchup estão em `SIMULACOES-RESULTADOS.md`.
+- Não foram criados commit/push; a lista de loadout completo e funcionalidades dependentes de equipe continuam pendentes.
+
+## Atualização posterior — IA estratégica e desempate por esgotamento (04/12/2026)
+
+- Corrigida duplicidade de `mantoZero` no loadout `naruto-waves`; o modo continua com os mesmos custos, atributos, usos e efeitos. O teste rápido agora falha se qualquer personagem listar IDs de técnicas duplicados.
+- Desempate aprovado para esgotamento mútuo: só ocorre ao final de uma rodada completa, se ambos não tiverem ataque legal e as opções ofensivas estiverem bloqueadas por falta de AG ou CK. Compara HP restante em %, depois CK%, depois AG%; se os três percentuais forem iguais, permanece empate. Não altera dano, custo, atributos nem o empate pelo limite de rodadas.
+- Testes direcionados cobrem vitória por CK% quando HP% empata e empate quando todos os percentuais são iguais.
+- Smoke tests passaram. Matriz seedada: 3.150 partidas, sem timeout e sem confronto/dificuldade acima de 10 empates. Ver `SIMULACOES-RESULTADOS.md`; esses resultados mais recentes substituem os números registrados acima para esta versão.
+, escolher o menor custo e priorizar a ativação à oportunidade de atacar naquele turno.
 - Modo Sábio tem cooldown de 2 turnos após ser desativado ou expirar. A futura exceção de clones enviados ao Monte Myōboku depende de regras de clones/dimensões e não será simulada no modo atual.
 - IA deve reconhecer que ataques que ignoram DEF corporal ainda podem ser defendidos por barreiras e proteções externas disponíveis; avaliar arremesso de Kunai/armamentos conforme a DEF relevante, não como dano inevitável.
 - Ilusão Demoníaca: Paralisia dos Pregos exige sensorial e velocidade nível I para fugir, e é uma imobilização suplementar combinável com outro ataque. A regra de trapaça do primeiro turno impede lançá-la se o oponente não tiver escape adequado naquele primeiro movimento. Efeitos de controle em ataques comuns (como a Bola de Fogo de Sasuke) não tornam o ataque suplementar.
