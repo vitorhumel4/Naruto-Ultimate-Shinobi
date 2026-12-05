@@ -26,7 +26,7 @@ function play(a,b,difficulty,seed){
   return{winner,status,rounds,steps};
 }
 
-const chars=Object.keys(CH),difficultyNames=['Fácil','Médio','Difícil'],N=10,baseSeed=20261202;
+const chars=Object.keys(CH),difficultyNames=['Fácil','Médio','Difícil'],N=50,baseSeed=20261202;
 const rows=[];let failures=0;
 for(let i=0;i<chars.length;i++)for(let j=i+1;j<chars.length;j++)for(let d=0;d<3;d++){
   const a=chars[i],b=chars[j],result={a,b,d,winsA:0,winsB:0,draws:0,steps:0,rounds:0,timeouts:0};
@@ -37,13 +37,16 @@ for(let i=0;i<chars.length;i++)for(let j=i+1;j<chars.length;j++)for(let d=0;d<3;
     if(!match.winner&&!(match.status||'').startsWith('Empate')){result.timeouts++;failures++;console.log(`INCOMPLETA ${CH[a].n} × ${CH[b].n} / ${difficultyNames[d]} seed=${seed} round=${match.rounds} steps=${match.steps}: ${match.status}`)}
     result.steps+=match.steps;result.rounds+=match.rounds;
   }
+  if(result.draws/N>.2){failures++;console.log(`EXCESSO DE EMPATES ${CH[a].n} × ${CH[b].n} / ${difficultyNames[d]}: ${result.draws}/${N} (limite: 10)`)}
   rows.push(result);
 }
 
 const lines=[
-  '# Simulações CPU x CPU — patch piloto/reação/sensoriamento',
+  '# Simulações CPU x CPU — IA estratégica e piloto',
   '',
   `- Semente base: ${baseSeed}; ${N} partidas por confronto e dificuldade.`,
+  '- A matriz falha se qualquer confronto/dificuldade exceder 20% de empates (11 ou mais em 50 partidas), ou houver partidas incompletas/timeouts.',
+  '- Se ambos os combatentes ficam sem ataque válido por falta de AG/CK, desempata por HP% restante, depois CK% e AG%; igualdade nos três mantém empate. Empate por limite de rodadas é separado e continua sendo empate.',
   '- Geradas com PRNG xorshift32 e timers virtuais; cinco partidas de cada confronto rodam com cada personagem no slot inicial, reduzindo viés de posição. Os mesmos argumentos reproduzem a matriz nesta versão do motor.',
   `- Personagens e versões incluídos: ${chars.map(k=>CH[k].n).join(', ')}.`,
   '- Não foram alterados atributos para perseguir resultados. O estado anterior não tinha uma matriz seedável equivalente, então este documento é o novo ponto de comparação, não um delta estatístico com baseline idêntico.',
