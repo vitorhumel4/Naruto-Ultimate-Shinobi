@@ -2,10 +2,10 @@
 import {MOD,SUS} from '../data/shared/modes.js';
 import {FLAG} from '../data/shared/flags.js';
 import {S,log,cst} from './rules.js';
-export function setMode(f,id,on){const b=MOD[id].b,s=on?1:-1;
+export function setMode(f,id,on,durationOverride){const b=MOD[id].b,s=on?1:-1;
  for(const k in b){f.mx[k]+=s*b[k];if(k!='atk'&&k!='def'){if(on)f.cur[k]+=b[k];else f.cur[k]=Math.min(f.cur[k],f.mx[k])}}
- if(on)f.on[id]=MOD[id].t||99;else delete f.on[id]}
-export function off(f,id){if(MOD[id]){setMode(f,id,0);if(id=='sabio')f.cd.sabio=Math.max(f.cd.sabio||0,(MOD[id].cooldown||0)+1)}else if(id=='sus')f.sus=0;else{delete f.on[id];if(id=='mang'&&f.sus)f.sus=0}}
+ if(on)f.on[id]=durationOverride??MOD[id].t??99;else delete f.on[id]}
+export function off(f,id){if(MOD[id]){setMode(f,id,0);if(id=='sabio'){f.cd.sabio=Math.max(f.cd.sabio||0,(MOD[id].cooldown||0)+1);if(f.on.sensorSabio){delete f.on.sensorSabio;log(0,`${f.n} desativa Sensor Sábio junto com o Modo Sábio.`)}}}else if(id=='sus')f.sus=0;else{delete f.on[id];if(id=='mang'&&f.sus)f.sus=0}}
 export function act(f,t,o){if(t.t=='guard'&&t.persistentDefense&&f.on[t.id]){delete f.on[t.id];log(0,`${f.n} desativa ${t.n}.`);return}
  if(t.grp&&f.on[t.id]){off(f,t.id);log(0,`${f.n} desativa ${t.n}.`);return}
  if(t.t=='flag'&&(t.ocular||t.sensorLevel)&&f.on[t.id]){off(f,t.id);log(0,`${f.n} desativa ${t.n}.`);return}
@@ -14,7 +14,7 @@ export function act(f,t,o){if(t.t=='guard'&&t.persistentDefense&&f.on[t.id]){del
  if(t.t=='equip'){f.on.kunai=99;log(0,`${f.n} empunha uma Kunai. Agilidade −${t.ag}.`)}
  else if(t.t=='clone'){const count=t.count||1;f.cloneCount+=count;log(0,`${f.n} cria ${count} Clone${count>1?'s':''} das Sombras. Clones em campo: ${f.cloneCount}/${f.cloneLimit}. Chakra −${t.ck*count}.`)}
  else if(t.t=='sus'){f.sus=t.s;log(0,`${f.n} ativa ${t.n}.${t.chatDesc||t.desc?' '+(t.chatDesc||t.desc):''}`)}
- else if(t.t=='mode'){setMode(f,t.id,1);log(0,`${f.n} ativa ${t.n}.${t.chatDesc||t.desc?' '+(t.chatDesc||t.desc):''}`)}
+ else if(t.t=='mode'){setMode(f,t.id,1,t.modeDuration);log(0,`${f.n} ativa ${t.n}.${t.chatDesc||t.desc?' '+(t.chatDesc||t.desc):''}`)}
  else if(t.t=='flag'){f.on[t.id]=t.turns||99;log(0,`${f.n} ativa ${t.n}.${t.chatDesc||t.desc?' '+(t.chatDesc||t.desc):''}`)}
  else if(t.t=='guard'&&t.persistentDefense){f.on[t.id]=99;log(0,`${f.n} ativa ${t.n}; DEF ${t.guardDef.toLocaleString('pt-BR')} persistente, sem manutenção.`)}
  else if(t.t=='guard')log(0,`${f.n} usa ${t.n} como defesa reativa neste golpe.`)
