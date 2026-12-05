@@ -1,6 +1,8 @@
-# Simulações CPU x CPU — patch piloto/reação/sensoriamento
+# Simulações CPU x CPU — IA estratégica e piloto
 
-- Semente base: 20261202; 10 partidas por confronto e dificuldade.
+- Semente base: 20261202; 50 partidas por confronto e dificuldade.
+- A matriz falha se qualquer confronto/dificuldade exceder 20% de empates (11 ou mais em 50 partidas), ou houver partidas incompletas/timeouts.
+- Se ambos os combatentes ficam sem ataque válido por falta de AG/CK, desempata por HP% restante, depois CK% e AG%; igualdade nos três mantém empate. Empate por limite de rodadas é separado e continua sendo empate.
 - Geradas com PRNG xorshift32 e timers virtuais; cinco partidas de cada confronto rodam com cada personagem no slot inicial, reduzindo viés de posição. Os mesmos argumentos reproduzem a matriz nesta versão do motor.
 - Personagens e versões incluídos: Naruto Uzumaki, Sasuke Uchiha, Naruto — País das Ondas, Sasuke — Academia, Shisui Uchiha, Itachi Uchiha, Minato Namikaze.
 - Não foram alterados atributos para perseguir resultados. O estado anterior não tinha uma matriz seedável equivalente, então este documento é o novo ponto de comparação, não um delta estatístico com baseline idêntico.
@@ -8,26 +10,26 @@
 
 | Confronto | Fácil | Médio | Difícil |
 |---|---:|---:|---:|
-| Naruto Uzumaki × Sasuke Uchiha | 9–1–0 (10 jogos) | 10–0–0 (10 jogos) | 10–0–0 (10 jogos) |
-| Naruto Uzumaki × Naruto — País das Ondas | 10–0–0 (10 jogos) | 10–0–0 (10 jogos) | 10–0–0 (10 jogos) |
-| Naruto Uzumaki × Sasuke — Academia | 10–0–0 (10 jogos) | 10–0–0 (10 jogos) | 10–0–0 (10 jogos) |
-| Naruto Uzumaki × Shisui Uchiha | 10–0–0 (10 jogos) | 10–0–0 (10 jogos) | 10–0–0 (10 jogos) |
-| Naruto Uzumaki × Itachi Uchiha | 10–0–0 (10 jogos) | 8–2–0 (10 jogos) | 5–5–0 (10 jogos) |
-| Naruto Uzumaki × Minato Namikaze | 10–0–0 (10 jogos) | 7–2–1 (10 jogos) | 10–0–0 (10 jogos) |
-| Sasuke Uchiha × Naruto — País das Ondas | 10–0–0 (10 jogos) | 9–1–0 (10 jogos) | 10–0–0 (10 jogos) |
-| Sasuke Uchiha × Sasuke — Academia | 10–0–0 (10 jogos) | 10–0–0 (10 jogos) | 10–0–0 (10 jogos) |
-| Sasuke Uchiha × Shisui Uchiha | 9–1–0 (10 jogos) | 8–2–0 (10 jogos) | 0–0–10 (10 jogos) |
-| Sasuke Uchiha × Itachi Uchiha | 10–0–0 (10 jogos) | 9–1–0 (10 jogos) | 0–0–10 (10 jogos) |
-| Sasuke Uchiha × Minato Namikaze | 10–0–0 (10 jogos) | 5–5–0 (10 jogos) | 10–0–0 (10 jogos) |
-| Naruto — País das Ondas × Sasuke — Academia | 2–8–0 (10 jogos) | 4–5–1 (10 jogos) | 0–1–9 (10 jogos) |
-| Naruto — País das Ondas × Shisui Uchiha | 0–10–0 (10 jogos) | 0–10–0 (10 jogos) | 0–10–0 (10 jogos) |
-| Naruto — País das Ondas × Itachi Uchiha | 0–10–0 (10 jogos) | 0–10–0 (10 jogos) | 0–10–0 (10 jogos) |
-| Naruto — País das Ondas × Minato Namikaze | 0–10–0 (10 jogos) | 0–10–0 (10 jogos) | 0–10–0 (10 jogos) |
-| Sasuke — Academia × Shisui Uchiha | 0–10–0 (10 jogos) | 0–10–0 (10 jogos) | 0–10–0 (10 jogos) |
-| Sasuke — Academia × Itachi Uchiha | 0–10–0 (10 jogos) | 0–10–0 (10 jogos) | 0–10–0 (10 jogos) |
-| Sasuke — Academia × Minato Namikaze | 0–10–0 (10 jogos) | 0–10–0 (10 jogos) | 0–10–0 (10 jogos) |
-| Shisui Uchiha × Itachi Uchiha | 4–6–0 (10 jogos) | 6–4–0 (10 jogos) | 0–0–10 (10 jogos) |
-| Shisui Uchiha × Minato Namikaze | 10–0–0 (10 jogos) | 4–6–0 (10 jogos) | 10–0–0 (10 jogos) |
-| Itachi Uchiha × Minato Namikaze | 9–1–0 (10 jogos) | 5–5–0 (10 jogos) | 5–0–5 (10 jogos) |
+| Naruto Uzumaki × Sasuke Uchiha | 48–2–0 (50 jogos) | 26–24–0 (50 jogos) | 0–50–0 (50 jogos) |
+| Naruto Uzumaki × Naruto — País das Ondas | 50–0–0 (50 jogos) | 50–0–0 (50 jogos) | 50–0–0 (50 jogos) |
+| Naruto Uzumaki × Sasuke — Academia | 50–0–0 (50 jogos) | 50–0–0 (50 jogos) | 50–0–0 (50 jogos) |
+| Naruto Uzumaki × Shisui Uchiha | 50–0–0 (50 jogos) | 34–16–0 (50 jogos) | 1–49–0 (50 jogos) |
+| Naruto Uzumaki × Itachi Uchiha | 50–0–0 (50 jogos) | 32–18–0 (50 jogos) | 1–49–0 (50 jogos) |
+| Naruto Uzumaki × Minato Namikaze | 50–0–0 (50 jogos) | 50–0–0 (50 jogos) | 44–1–5 (50 jogos) |
+| Sasuke Uchiha × Naruto — País das Ondas | 50–0–0 (50 jogos) | 50–0–0 (50 jogos) | 50–0–0 (50 jogos) |
+| Sasuke Uchiha × Sasuke — Academia | 50–0–0 (50 jogos) | 50–0–0 (50 jogos) | 50–0–0 (50 jogos) |
+| Sasuke Uchiha × Shisui Uchiha | 45–5–0 (50 jogos) | 37–13–0 (50 jogos) | 39–11–0 (50 jogos) |
+| Sasuke Uchiha × Itachi Uchiha | 46–4–0 (50 jogos) | 27–23–0 (50 jogos) | 50–0–0 (50 jogos) |
+| Sasuke Uchiha × Minato Namikaze | 49–1–0 (50 jogos) | 46–4–0 (50 jogos) | 50–0–0 (50 jogos) |
+| Naruto — País das Ondas × Sasuke — Academia | 16–34–0 (50 jogos) | 37–13–0 (50 jogos) | 50–0–0 (50 jogos) |
+| Naruto — País das Ondas × Shisui Uchiha | 0–50–0 (50 jogos) | 0–50–0 (50 jogos) | 0–50–0 (50 jogos) |
+| Naruto — País das Ondas × Itachi Uchiha | 0–50–0 (50 jogos) | 0–50–0 (50 jogos) | 0–50–0 (50 jogos) |
+| Naruto — País das Ondas × Minato Namikaze | 0–50–0 (50 jogos) | 0–50–0 (50 jogos) | 0–50–0 (50 jogos) |
+| Sasuke — Academia × Shisui Uchiha | 0–50–0 (50 jogos) | 0–50–0 (50 jogos) | 0–50–0 (50 jogos) |
+| Sasuke — Academia × Itachi Uchiha | 0–50–0 (50 jogos) | 0–50–0 (50 jogos) | 0–50–0 (50 jogos) |
+| Sasuke — Academia × Minato Namikaze | 0–50–0 (50 jogos) | 0–50–0 (50 jogos) | 0–50–0 (50 jogos) |
+| Shisui Uchiha × Itachi Uchiha | 20–30–0 (50 jogos) | 26–24–0 (50 jogos) | 20–30–0 (50 jogos) |
+| Shisui Uchiha × Minato Namikaze | 50–0–0 (50 jogos) | 47–3–0 (50 jogos) | 50–0–0 (50 jogos) |
+| Itachi Uchiha × Minato Namikaze | 50–0–0 (50 jogos) | 43–7–0 (50 jogos) | 47–3–0 (50 jogos) |
 
 Resultados listados como vitórias do personagem à esquerda – vitórias do personagem à direita – empates. Versão de regras e seed acima identificam esta execução.
