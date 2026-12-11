@@ -8,7 +8,7 @@ export const PORTRAITS = {
   // key do personagem : { arquivo, base (opcional) }
   'naruto':         { arquivo: 'naruto.png' },
   'naruto-waves':   { arquivo: 'naruto-pais-das-ondas.png', base: 'naruto' },
-  'sasuke':         { arquivo: 'sasuke.png' },
+  'sasuke':         { arquivo: 'Sasuke.png' },
   'sasuke-academy': { arquivo: 'sasuke-academia.png', base: 'sasuke' },
   'shisui':         { arquivo: 'shisui.png' },
   'itachi':         { arquivo: 'itachi.png' },
