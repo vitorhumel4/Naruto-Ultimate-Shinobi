@@ -1,0 +1,185 @@
+/* =========================================================
+   NARUTO: DUELO SHINOBI — theme.css
+   Uso: <link rel="stylesheet" href="css/theme.css"> no <head>
+   Depois aplique as classes nos templates do js/main.js.
+   ========================================================= */
+@import url("https://fonts.googleapis.com/css2?family=Bangers&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;600&display=swap");
+
+:root {
+  /* cores */
+  --bg-0: #070b14;
+  --bg-1: #0c1424;
+  --panel: rgba(12, 22, 40, .88);
+  --panel-edge: #2a4268;
+  --text: #e8eef8;
+  --text-dim: #8fa3c2;
+  --red: #d9322f;
+  --red-dark: #7d1a1a;
+  --gold: #f2b53c;
+  --gold-soft: #ffd987;
+  --cyan: #38d6ff;
+  --green: #3ecf6e;
+  --purple: #8a5cf5;
+  --p1: #ff4d4d;
+  --p2: #3aa8ff;
+  /* tipografia */
+  --font-title: "Bangers", "Impact", sans-serif;
+  --font-ui: "Rajdhani", "Inter", system-ui, sans-serif;
+  --font-num: "Inter", system-ui, sans-serif;
+  /* forma */
+  --cut: 12px; /* tamanho do canto cortado */
+  --radius: 4px;
+  --portrait-w: 96px;
+  --portrait-h: 120px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(217, 50, 47, .22), transparent 55%),
+    radial-gradient(ellipse at 85% 10%, rgba(56, 214, 255, .18), transparent 55%),
+    linear-gradient(180deg, var(--bg-1), var(--bg-0));
+  min-height: 100vh;
+}
+
+h1, h2, .title {
+  font-family: var(--font-title);
+  letter-spacing: .04em;
+  font-weight: 400;
+  margin: 0;
+}
+h1 { font-size: clamp(2rem, 6vw, 3.4rem); color: var(--gold-soft); text-shadow: 0 3px 0 #5a2a00, 0 0 18px rgba(242,181,60,.35); }
+h2 { font-size: 1.4rem; color: var(--gold); }
+.dim { color: var(--text-dim); }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+/* ---------- Painéis com canto cortado ---------- */
+.panel {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  padding: 12px 14px;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  box-shadow: inset 0 0 24px rgba(56, 214, 255, .06);
+}
+.panel > h3 { margin: 0 0 8px; font-size: 1rem; color: var(--gold); text-align: center; }
+.panel.red  { border-color: var(--p1); background: linear-gradient(135deg, rgba(125,26,26,.85), var(--panel)); }
+.panel.blue { border-color: var(--p2); background: linear-gradient(135deg, rgba(20,60,110,.85), var(--panel)); }
+
+/* ---------- Botões ---------- */
+.btn, button.btn {
+  font: 700 1rem var(--font-ui);
+  color: var(--text);
+  background: linear-gradient(180deg, #1c2f4f, #12203a);
+  border: 1px solid var(--panel-edge);
+  padding: 10px 16px;
+  cursor: pointer;
+  clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+  transition: filter .15s, transform .15s;
+}
+.btn:hover { filter: brightness(1.25); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: linear-gradient(180deg, #e0a52e, #a9701a); color: #1b1000; border-color: var(--gold-soft); }
+.btn.off  { background: linear-gradient(180deg, #8f2424, #5c1212); border-color: var(--red); }
+.btn.def  { background: linear-gradient(180deg, #1d4d8f, #123560); border-color: var(--p2); }
+.btn.sup  { background: linear-gradient(180deg, #1f7a45, #124d2a); border-color: var(--green); }
+.btn.sel  { box-shadow: 0 0 0 2px var(--cyan), 0 0 14px rgba(56,214,255,.6); }
+
+/* ---------- Menu principal ---------- */
+.title-screen { min-height: 100vh; display: grid; align-content: end; padding: 24px; gap: 20px; }
+.title-logo { font-family: var(--font-title); font-size: clamp(2.6rem, 9vw, 5.5rem); line-height: .95; color: #ffb02e;
+  text-shadow: 0 4px 0 #7a1e00, 0 0 28px rgba(255,120,0,.45); }
+.title-logo small { display: block; font-family: var(--font-ui); font-size: .9rem; letter-spacing: .3em; color: var(--text-dim); text-shadow: none; }
+.menu { display: grid; gap: 8px; max-width: 320px; }
+.menu .btn { text-align: left; padding: 12px 18px; }
+.menu .btn.main { background: linear-gradient(90deg, var(--red-dark), #3a1020); border-color: var(--red); font-size: 1.15rem; }
+.press-start { text-align: center; color: var(--gold); font-weight: 700; letter-spacing: .12em; animation: pulse 1.8s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .45; } }
+
+/* ---------- Seleção de personagem ---------- */
+.select-screen { padding: 16px; display: grid; gap: 14px; }
+.select-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.portrait {
+  position: relative; aspect-ratio: 4 / 5; overflow: hidden;
+  background: #101a2c; border: 2px solid var(--panel-edge);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  cursor: pointer; transition: transform .15s, border-color .15s;
+}
+.portrait img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+.portrait:hover { transform: translateY(-2px); border-color: var(--gold); }
+.portrait.p1 { border-color: var(--p1); box-shadow: 0 0 14px rgba(255,77,77,.6); }
+.portrait.p2 { border-color: var(--p2); box-shadow: 0 0 14px rgba(58,168,255,.6); }
+.portrait.p1::after, .portrait.p2::after {
+  position: absolute; top: 2px; left: 4px; font: 700 .7rem var(--font-ui); padding: 0 4px; color: #fff; }
+.portrait.p1::after { content: "P1"; background: var(--p1); }
+.portrait.p2::after { content: "P2"; background: var(--p2); }
+.portrait.locked { filter: grayscale(1) brightness(.5); cursor: not-allowed; }
+/* retrato provisório (sem imagem): use <div class="portrait-fallback" data-i="N"> */
+.portrait-fallback { width: 100%; height: 100%; display: grid; place-items: center;
+  font: 2.4rem var(--font-title); color: var(--gold-soft);
+  background: linear-gradient(160deg, #1b2c4a, #0b1424); }
+
+.stat-row { display: flex; justify-content: space-around; font-family: var(--font-num); font-size: .85rem; }
+.passive { display: grid; grid-template-columns: 24px 1fr; gap: 8px; margin: 6px 0; font-size: .85rem; }
+.passive b { color: var(--gold-soft); display: block; }
+
+/* ---------- Combate ---------- */
+.battle { display: grid; gap: 12px; padding: 12px; min-height: 100vh;
+  background: linear-gradient(180deg, rgba(255,140,40,.18), transparent 40%), var(--bg-0); }
+.fighter-hud { display: grid; grid-template-columns: 72px 1fr; gap: 10px; align-items: center; }
+.fighter-hud .portrait { width: 72px; }
+.fighter-hud.p2 { grid-template-columns: 1fr 72px; direction: rtl; }
+.fighter-hud.p2 > * { direction: ltr; }
+.fighter-name { font: 700 1.05rem var(--font-ui); }
+.round-box { text-align: center; }
+.round-box .title { font-size: 2rem; color: var(--gold-soft); }
+.turn-pill { display: inline-block; padding: 2px 18px; border: 1px solid var(--cyan); color: var(--cyan);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+
+/* Barras: <div class="bar hp"><i style="width:80%"></i><span>240.000 / 240.000</span></div> */
+.bar { position: relative; height: 20px; margin: 3px 0; background: #0a1220; border: 1px solid #000;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.bar > i { position: absolute; inset: 0 auto 0 0; transition: width .35s ease; }
+.bar > span { position: relative; z-index: 1; padding: 0 10px; font: 600 .78rem var(--font-num); line-height: 20px; text-shadow: 0 1px 2px #000; }
+.bar.hp > i { background: linear-gradient(180deg, #ff5a52, #a81c1c); }
+.bar.ck > i { background: linear-gradient(180deg, #4aa8ff, #1b5fb5); }
+.bar.ag > i { background: linear-gradient(180deg, #4defe6, #138f93); }
+.bar.low > i { animation: pulse .9s infinite; }
+
+/* Estados e passivas: <span class="chip react">Reação 1</span> */
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; margin: 2px 4px 2px 0;
+  font: 600 .78rem var(--font-ui); border: 1px solid var(--panel-edge); background: rgba(20, 32, 56, .9); border-radius: var(--radius); }
+.chip.react { border-color: var(--red); color: #ffb3b0; }
+.chip.active { border-color: var(--green); color: #a8f0c1; }
+.chip.passive { border-color: var(--purple); color: #cdb8ff; }
+.chip.warn { border-color: var(--gold); color: var(--gold-soft); }
+
+/* Barra de ação */
+.action-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.hint { text-align: center; font: 1.3rem var(--font-title); color: var(--gold-soft); letter-spacing: .05em; }
+.bottom-bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+
+/* Log do turno */
+.log { max-height: 160px; overflow-y: auto; font: .82rem/1.45 var(--font-num); color: var(--text-dim); scrollbar-width: thin; }
+.log p { margin: 0 0 4px; }
+.log p b { color: var(--gold-soft); }
+
+/* Etiqueta flutuante "SUA VEZ" */
+.tag-turn { display: inline-block; padding: 1px 10px; font-size: .75rem; font-weight: 700; color: #bfe9ff;
+  background: rgba(20, 60, 100, .9); border: 1px solid var(--cyan); border-radius: var(--radius); }
+
+/* ---------- Responsivo e acessibilidade ---------- */
+@media (min-width: 900px) {
+  .battle { grid-template-columns: 1fr 1.4fr 1fr; align-items: start; }
+  .select-grid { grid-template-columns: repeat(10, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
