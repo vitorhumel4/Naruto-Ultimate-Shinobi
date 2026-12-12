@@ -1,7 +1,7 @@
 // Ataques, escapes, defesas reativas e reações
 import {CH} from '../data/characters.js';
 import {MOD,SUS} from '../data/shared/modes.js';
-import {S,log,val,fmt,defOf,velOf,reactionOf,escList,cst,cooldownOf,chk,why,canPerceive,canSense,loseEye} from './rules.js';
+import {S,log,val,fmt,defOf,velOf,reactionOf,kunaiMult,lastStandReact,fieldReflex,escList,cst,cooldownOf,chk,why,canPerceive,canSense,loseEye} from './rules.js';
 import {act,off} from './effects.js';
 import {elementsOf,compareElementalPower,isCompletelyImmune,nonImmuneElements} from './elements.js';
 // Passiva Visão Analítica: técnica já vista causa menos dano
@@ -18,7 +18,7 @@ export function estimateDamage(o,at,t={}){const elements=elementsOf(t),immune=el
  return power>defOf(o)?power:0}
 export function escOpts(f,o,t){const r=[],a=val(t.atk,f)+(t.fis?f.mx.atk:0),cost=Math.max(1000,Math.round(a*.03)),agc=Math.max(2000,Math.round(a*.03));
  if(o.on.surprised||!canPerceive(f,o,t))return r;
- const speed=t.speed||1,requiredReaction=speed+(CH[f.key].improvisoPuro&&t.surprise?1:0),canReact=reactionOf(o)>=requiredReaction;
+ const speed=t.speed||1,requiredReaction=speed+(CH[f.key].improvisoPuro&&t.surprise?1:0)+lastStandReact(f),canReact=reactionOf(o)+fieldReflex(o,a)>=requiredReaction;
  if(o.immobilizedThisTurn)return defenseOpts(o,f,a,t).filter(x=>x.tech&&(x.tech.instant||x.tech.noSeals));
  if(t.specificGenjutsuEscapes){
   if(o.eyesClosed||o.eyesLost>=2||o.on.eyesClosed||o.on.blind||o.on.byakuganKai||o.on.twoRinnegan||o.rinneganEyes>=2||o.on.beastTelepathy)r.push({n:'Evitar pelas condições de escape da ficha',kind:'genjutsu-escape'});
@@ -37,11 +37,11 @@ export function escOpts(f,o,t){const r=[],a=val(t.atk,f)+(t.fis?f.mx.atk:0),cost
  if(!t.genjutsu&&canReact&&o.on.kunai&&t.weapon&&t.ranged&&o.cur.ag>500)r.push({n:'Bloqueio da Kunai',cost:0,ag:500,kind:'block',desc:'Bloqueia apenas armamentos comuns arremessados, como Kunai e Shuriken.'});
  if(!t.genjutsu||t.susanooDefense)r.push(...defenseOpts(o,f,a,t));
  if(t.armament&&o.on.mantoZero&&canReact){const roar=CH[o.key].T.find(q=>q.id=='megaRoar');if(roar&&o.cur.ck>roar.ck&&(o.cd[roar.id]||0)<=0)r.push({n:'Mega Rugido — defesa frontal',kind:'mega-roar-block',tech:roar,cost:roar.ck,desc:'O Manto de Zero Caudas bloqueia projéteis de armamento; custa CK 5.000 e inicia 1 turno de recarga.'})}return r}
-function defenseOpts(o,f,at,t){const r=[],list=CH[o.key].T,speed=t.speed||1,requiredReaction=speed+(CH[f.key].improvisoPuro&&t.surprise?1:0),canReact=reactionOf(o)>=requiredReaction,threat=estimateDamage(o,at,t)>0;
+function defenseOpts(o,f,at,t){const r=[],list=CH[o.key].T,speed=t.speed||1,requiredReaction=speed+(CH[f.key].improvisoPuro&&t.surprise?1:0)+lastStandReact(f),canReact=reactionOf(o)+fieldReflex(o,at)>=requiredReaction,threat=estimateDamage(o,at,t)>0;
  for(const q of list){const active=Object.keys(o.on).filter(k=>MOD[k]&&CH[o.key].T.some(x=>x.id==k&&x.grp));
   if(q.t=='mode'&&q.grp){if(o.on[q.id]||active.some(k=>(MOD[k].power||0)>=(MOD[q.id].power||0)))continue}
   else if(why(o,f,q))continue;
-  if(reactionOf(o)<requiredReaction)continue;
+  if(reactionOf(o)+fieldReflex(o,at)<requiredReaction)continue;
   if(q.t=='guard'){if(q.persistentDefense){if(o.on[q.id])continue;if(q.defenseLayer=='external'){const p=adjustedPowers(at,t,q);if(threat&&p.attack<=p.defense)r.push({n:'Ativar '+q.n,cost:0,kind:'guard',tech:q})}else if(!t.directHp&&!t.piercesBodyArmor&&at>defOf(o)&&defOf(o)+q.guardDef>=at)r.push({n:'Ativar '+q.n,cost:0,kind:'guard',tech:q});continue}
    if(q.defenseLayer=='external'){const p=adjustedPowers(at,t,q);if(threat&&p.attack<=p.defense)r.push({n:'Defender com '+q.n,cost:0,kind:'guard',tech:q});continue}
    if(!t.directHp&&!t.piercesBodyArmor&&at>defOf(o)&&defOf(o)+q.guardDef>=at&&!why(o,f,q))r.push({n:'Defender com '+q.n,cost:0,kind:'guard',tech:q});continue}
@@ -59,7 +59,7 @@ export function attack(f,o,t){const G=S.G;G.lastTech=t;G.lastFrom=f;for(const k 
  log(0,`${f.n} usa ${t.n}!${t.chatDesc||t.desc?' — '+(t.chatDesc||t.desc):''}`);
  const end=()=>{S.render();if(supplementary){if(!f.h)S.schedule(()=>{if(!chk()&&S.continueTurn)S.continueTurn()},700);return}S.schedule(()=>{if(!chk())S.endTurn()},700)};
  if(t.t=='disc'){const d=1+Math.floor(Math.random()*8);log(0,`Discurso: rolou ${d} (precisa ≤6).`);if(d<=6){G.over=1;G.msg=`${f.n} convenceu ${o.n} e vence por W.O.!`;log(1,G.msg);S.render();return}return end()}
- const at=val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&f.on.kunai?t.kunaiBonus:0),opts=escOpts(f,o,t);let clonesResolved=false;
+ const at=Math.round((val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&f.on.kunai?t.kunaiBonus:0))*kunaiMult(f,t)),opts=escOpts(f,o,t);let clonesResolved=false;
  if(!t.genjutsu&&(t.maxTargets||1)>1&&o.cloneCount){const intercepted=Math.min(o.cloneCount,t.maxTargets);o.cloneCount-=intercepted;clonesResolved=true;log(0,`${o.n}: ${intercepted} Clone${intercepted>1?'s':''} das Sombras recebem alvos próprios da técnica e desaparecem. Restam ${o.cloneCount}.`);if(intercepted>=t.maxTargets){log(0,`${t.n} atingiu somente clones.`);return end()}}
  if(t.genjutsu&&t.maxTargets&&o.cloneCount){const intercepted=Math.min(o.cloneCount,t.maxTargets);o.cloneCount-=intercepted;clonesResolved=true;log(0,`${o.n}: ${intercepted} Clone${intercepted>1?'s':''} das Sombras ${intercepted>1?'recebem':'recebe'} o Genjutsu e desaparecem. Restam ${o.cloneCount}.`);if(intercepted>=t.maxTargets){log(0,`${t.n} foi interceptada pelos clones.`);return end()}}
  if(t.susanooDefense&&o.sus>=4){log(0,`${o.n} já está protegido pelo Susanoo Corpo Completo; Izanami não o atinge.`);return end()}
@@ -100,4 +100,4 @@ export function attack(f,o,t){const G=S.G;G.lastTech=t;G.lastFrom=f;for(const k 
  if(!opts.length)return res(null);
  if(o.h){G.pend={opts,cb:res,at,t};S.render()}else res(aiEsc(o,opts,at,t))}
 export function aiEsc(o,opts,at,t={}){const loopDefense=opts.find(x=>x.againstIzanami);if(loopDefense)return loopDefense;const genjutsu=opts.filter(x=>x.kind=='genjutsu-escape'||x.kind=='genjutsu-kai'||x.kind=='genjutsu-kai-exact');if(genjutsu.length)return genjutsu.slice().sort((a,b)=>(a.cost||0)-(b.cost||0))[0];const dmg=estimateDamage(o,at,t);if(!dmg)return null;const d=o.diff,r=Math.random();if(d==0&&r>.3)return null;if(d==1&&r>.7)return null;if(d==2&&dmg<o.mx.hp*.03&&opts.every(x=>x.cost>0))return null;return opts.filter(x=>['escape','defense','guard','block','yata-activate','yata','mega-roar-block'].includes(x.kind)).slice().sort((a,b)=>(a.cost||0)-(b.cost||0))[0]||null}
- 
+
