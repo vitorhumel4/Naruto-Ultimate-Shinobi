@@ -1,6 +1,6 @@
 // Fluxo da luta: início, turnos e IA
 import {CH} from '../data/characters.js';
-import {S,pick,val,log,opp,cur,mk,defOf,upOf,why,chk,fmt,banEligible,velOf} from './rules.js';
+import {S,pick,val,log,opp,cur,mk,defOf,upOf,why,chk,fmt,banEligible,velOf,kunaiMult} from './rules.js';
 import {act,setMode,upkeep,tick} from './effects.js';
 import {attack,estimateDamage,escOpts} from './combat.js';
 export function remainingDelay(G){return Math.max(0,(G.delay||0)-(Date.now()-(G.scheduledAt||Date.now()))*(G.scheduledSpeed||G.speed||1))}
@@ -8,13 +8,13 @@ export function schedule(fn,ms=600){const G=S.G;if(!G)return;clearTimeout(G.time
 export function setBattleSpeed(speed){const G=S.G;if(!G)return;const remaining=G.timer&&G.pendingFn&&!G.paused?remainingDelay(G):null;if(G.timer)clearTimeout(G.timer);G.timer=0;G.speed=+speed;if(remaining!==null)schedule(G.pendingFn,remaining)}
 S.schedule=schedule;
 export function start(){const SEL=S.SEL,P=[mk(SEL.me,!SEL.cpu,SEL.d),mk(SEL.ai,0,SEL.d)];
- const order=P[0].key=='minato'?[0,1]:P[1].key=='minato'?[1,0]:P[0].mx.ag>P[1].mx.ag?[0,1]:P[0].mx.ag<P[1].mx.ag?[1,0]:pick([[0,1],[1,0]]);
+ const order=CH[P[0].key].alwaysFirst?[0,1]:CH[P[1].key].alwaysFirst?[1,0]:P[0].mx.ag>P[1].mx.ag?[0,1]:P[0].mx.ag<P[1].mx.ag?[1,0]:pick([[0,1],[1,0]]);
  const eligible=target=>CH[target.key].T.filter(banEligible);
  if(CH[P[0].key].banAbility&&SEL.banTechnique&&eligible(P[1]).some(t=>t.id==SEL.banTechnique))P[1].bannedTechniqueId=SEL.banTechnique;
  if(CH[P[1].key].banAbility){const options=eligible(P[0]);const preferred=options.filter(t=>t.t=='atk'&&!t.genjutsu).sort((a,b)=>(val(b.atk,P[0])||0)-(val(a.atk,P[0])||0))[0]||options[0];if(preferred)P[0].bannedTechniqueId=preferred.id}
  S.G={P,order,i:0,round:1,log:[],over:0,pend:null,msg:'',cpuMode:!!SEL.cpu,paused:false,speed:SEL.speed||1,timer:0,pendingFn:null};
  for(const f of P)if(f.bannedTechniqueId)log(1,`A fraqueza do seu jutsu... Sou eu!: Itachi bane ${CH[f===P[0]?P[1].key:P[0].key].T.find(t=>t.id==f.bannedTechniqueId)?.n||f.bannedTechniqueId} antes da luta.`);
- log(1,`${P[order[0]].n} começa (${P[order[0]].key=='minato'?'Relâmpago Amarelo da Folha':'maior AG ou sorteio'}).`);nextTurn()}
+ log(1,`${P[order[0]].n} começa (${CH[P[order[0]].key].alwaysFirst?'Relâmpago Amarelo da Folha':'maior AG ou sorteio'}).`);nextTurn()}
 export function nextTurn(){const f=cur();S.G.lastTech=null;f.turns++;f.atk=0;f.genjutsuUsed=0;f.izanamiSkip=false;f.immobilizedThisTurn=f.controlled>0;if(f.immobilizedThisTurn){f.controlled--;if(f.controlDamage){f.cur.hp-=f.controlDamage;log(0,`${f.n} sofre ${fmt(f.controlDamage)} de dano enquanto está incapacitado (${f.controlled} turno(s) restante(s)).`)}else log(0,`${f.n} está imobilizado (${f.controlled} turno(s) restante(s)); só poderá usar técnicas instantâneas ou sem selos que sua ficha permita.`);if(f.controlled<=0)f.controlDamage=0}upkeep(f);{const rg=CH[f.key].regen;if(rg&&f.cur.hp>0&&f.cur.hp<f.mx.hp){const h=Math.min(f.mx.hp-f.cur.hp,Math.round(f.mx.hp*rg));f.cur.hp+=h;log(0,`${f.n} regenera ${fmt(h)} de HP (corpo de Edo Tensei).`)}}if(chk())return;
  if(f.izanamiTrapped){const threshold=Math.min(8,(f.izanamiLosses||0)+1),roll=Math.floor(Math.random()*8)+1;log(0,`Izanami: ${f.n} rola ${roll} no d8; precisa de ≤${threshold} para se libertar.`);if(roll<=threshold){f.izanamiTrapped=false;f.izanamiLosses=0;log(0,`${f.n} se liberta do loop do Izanami e pode agir neste turno.`)}else{f.izanamiLosses=threshold;f.izanamiSkip=true;log(0,`${f.n} permanece preso no loop e perde este turno (${threshold}/7 turnos perdidos).`);S.render();S.schedule(()=>{if(!chk())endTurn()},700);return}}
  S.render();if(!f.h)schedule(()=>aiTurn(f,opp(f)),800)}
@@ -36,7 +36,7 @@ export function resolveExhaustionTieBreak(){
  else{G.over=1;G.msg='Empate por esgotamento: HP%, CK% e AG% iguais.';log(1,G.msg)}
  S.render();return true;
 }
-function attackPower(t,f){return val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&f.on.kunai?t.kunaiBonus:0)}
+function attackPower(t,f){return Math.round((val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&f.on.kunai?t.kunaiBonus:0))*kunaiMult(f,t))}
 function usefulActivation(f,o,q,T){
  if(q.t=='clone'){const threats=CH[o.key].T.some(t=>t.genjutsu||((t.maxTargets||1)>1));return threats&&f.cloneCount<Math.min(2,f.cloneLimit)&&f.cur.ck-(q.ck||500)>f.mx.ck*.35}
  if(q.t=='massacre')return o.cloneCount>0&&o.cloneDef<=5000;
