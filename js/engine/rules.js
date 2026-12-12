@@ -3,7 +3,7 @@ import {CH} from '../data/characters.js';
 import {MOD,SUS} from '../data/shared/modes.js';
 import {FLAG} from '../data/shared/flags.js';
 import {elementsOf} from './elements.js';
-export const fmt=n=>Math.round(n).toLocaleString('pt-BR'),pick=a=>a[Math.floor(Math.random()*a.length)];
+export const fmt=n=>n>=9e8?'Ilimitado':Math.round(n).toLocaleString('pt-BR'),pick=a=>a[Math.floor(Math.random()*a.length)];
 export const val=(x,f)=>typeof x=='function'?x(f):x;
 export const DIFF=['Fácil','Médio','Difícil'];
 export const S={G:null,SEL:{me:'naruto',ai:'sasuke',d:1,cpu:false,speed:1,banTechnique:''},render(){},endTurn(){},schedule(){}};
@@ -20,7 +20,9 @@ export function reactionOf(f){let r=f.baseReaction??1;if(f.eyesLost<2)for(const 
 export function hasNature(f,nature){return CH[f.key].T.some(t=>t.id!==`rockDome`&&elementsOf(t).includes(nature))}
 export const upOf=t=>t.up||(t.t=='mode'&&MOD[t.id]?.up)||(t.t=='flag'&&FLAG[t.id]?.up)||(t.t=='sus'&&SUS[t.s]?.up)||null;
 export const escList=(f,t)=>f.on.rastro&&f.key=='shisui'&&t.t=='atk'&&t.fis&&t.esc.length?['v4']:t.esc||[];
-export const cst=(f,t,k)=>(t[k]||0)*(t.t=='clone'?(t.count||1):1)*(k=='hp'&&f.key=='itachi'&&t.mg?2:1);
+export const cst=(f,t,k)=>{const ch=CH[f.key];let v=(t[k]||0)*(t.t=='clone'?(t.count||1):1);
+ if(k=='ck'){let m=1;if(ch.ckEff&&(t.genjutsu||t.ocular||t.mg))m-=ch.ckEff;if(ch.ironWill&&f.cur.hp<f.mx.hp*.4)m-=ch.ironWill;v*=Math.max(.2,m)}
+ return Math.round(v)};
 export const cooldownOf=t=>t.cd??({S:1,SS:2,SSS:3}[t.rk]||0);
 export const banEligible=t=>!['mode','equip','sus','koto','massacre'].includes(t.t)&&!t.sensor&&!t.sensorLevel&&!t.ocular&&!t.dojutsu&&!t.armament&&!t.weapon;
 const hiddenPosition=f=>['underground','dome','water','hidden'].includes(f.position)||f.hidden||f.on.hidden;
@@ -81,6 +83,7 @@ export function why(f,o,t){
 export function chk(){const G=S.G;if(G.over)return 1;
  for(const f of G.P){const o=opp(f);let r='';
   if(f.cur.hp<=0&&f.key=='shisui'&&!f.eyeSacrificed){f.eyeSacrificed=true;loseEye(f,f.eyes.left?'left':'right',true);log(0,`Auto Sacrifício: ${f.n} remove automaticamente um olho do Mangekyō. No modo 1v1, não há aliado, reviver ou roubar/controlar o olho para simular.`)}
+  if(f.cur.hp<=0&&CH[f.key].reanimado){const lt=G.lastTech,fin=lt&&G.lastFrom&&G.lastFrom!==f&&(lt.ilimitado||lt.seal||lt.maxTargets===Infinity);if(!fin){f.cur.hp=1;log(0,`Corpo Reanimado: ${f.n} se regenera; só selamento ou ataque ilimitado pode derrotá-lo.`)}}
   if(f.cur.hp<=0)r='morreu';else if(f.cur.ck<=0)r='desmaiou por exaustão de chakra';else if(f.cur.ag<=0)r='desmaiou por exaustão de agilidade';
   if(r){G.over=1;G.msg=`${o.n} vence! ${f.n} ${r}.`;log(1,G.msg);S.render();return 1}
   if(f.key=='sasuke'&&!f.hate&&f.cur.hp<=f.mx.hp*.3){f.hate=1;for(const k in f.cd)f.cd[k]=Math.max(0,f.cd[k]-1);log(0,'Maldição do Ódio: HP em 30%, recargas reduzidas em 1.')}}
