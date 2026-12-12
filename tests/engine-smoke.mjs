@@ -288,8 +288,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   assert.match(why(u,v,visual),/contato visual/,'voo impede genjutsu visual sem exceção explícita');
   assert.equal(hasVisualContact(u,v,{id:'koto'}),true,'Kotoamatsukami contorna o requisito de contato visual');
   u.position='ground';u.eyesClosed=true;
-  assert.equal(hasVisnforma duração de 1 turno');
-  const [p2,o2]=duel('itachi','sasuke');o2.cloneCount=3;attack(p2,o2,{...t,ck:1000});assert.equal(o2.on.surprised,undefined,'três clones interceptam os três alvos sem atingir o personagem');
+  assert.equal(hasVisualContact(u,v,visual),false,'olhos fechados impedem contato visual para Genjutsu');
 }
 {
   const [p,o]=duel('itachi','sasuke'),t=CH.itachi.T.find(x=>x.id==='genShar');
@@ -422,8 +421,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   assert.match(why(u,v,visual),/contato visual/,'voo impede genjutsu visual sem exceção explícita');
   assert.equal(hasVisualContact(u,v,{id:'koto'}),true,'Kotoamatsukami contorna o requisito de contato visual');
   u.position='ground';u.eyesClosed=true;
-  assert.equal(hasVisnforma duração de 1 turno');
-  const [p2,o2]=duel('itachi','sasuke');o2.cloneCount=3;attack(p2,o2,{...t,ck:1000});assert.equal(o2.on.surprised,undefined,'três clones interceptam os três alvos sem atingir o personagem');
+  assert.equal(hasVisualContact(u,v,visual),false,'olhos fechados impedem contato visual para Genjutsu');
 }
 {
   const [p,o]=duel('itachi','sasuke'),t=CH.itachi.T.find(x=>x.id==='genShar');
@@ -556,8 +554,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   assert.match(why(u,v,visual),/contato visual/,'voo impede genjutsu visual sem exceção explícita');
   assert.equal(hasVisualContact(u,v,{id:'koto'}),true,'Kotoamatsukami contorna o requisito de contato visual');
   u.position='ground';u.eyesClosed=true;
-  assert.equal(hasVisnforma duração de 1 turno');
-  const [p2,o2]=duel('itachi','sasuke');o2.cloneCount=3;attack(p2,o2,{...t,ck:1000});assert.equal(o2.on.surprised,undefined,'três clones interceptam os três alvos sem atingir o personagem');
+  assert.equal(hasVisualContact(u,v,visual),false,'olhos fechados impedem contato visual para Genjutsu');
 }
 {
   const [p,o]=duel('itachi','sasuke'),t=CH.itachi.T.find(x=>x.id==='genShar');
