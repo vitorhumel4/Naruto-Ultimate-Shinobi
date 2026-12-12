@@ -20,6 +20,10 @@ export const PORTRAITS = {
   'itachi-guerra':          { arquivo: 'itachi-guerra.png', base: 'itachi' },
   'itachi-full':            { arquivo: 'itachi-full.png', base: 'itachi' },
   'minato':         { arquivo: 'minato.png' },
+  'minato-jonnin': { arquivo: 'minato-jonnin.png', base: 'minato' },
+  'minato-hokage': { arquivo: 'minato-hokage.png', base: 'minato' },
+  'minato-guerra': { arquivo: 'minato-guerra.png', base: 'minato' },
+  'minato-full':   { arquivo: 'minato-full.png', base: 'minato' },
 };
 
 const src = k => PORTRAITS[k] ? PASTA + PORTRAITS[k].arquivo : '';
