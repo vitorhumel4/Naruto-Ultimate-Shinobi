@@ -10,12 +10,12 @@ S.schedule=schedule;
 export function start(){const SEL=S.SEL,P=[mk(SEL.me,!SEL.cpu,SEL.d),mk(SEL.ai,0,SEL.d)];
  const order=P[0].key=='minato'?[0,1]:P[1].key=='minato'?[1,0]:P[0].mx.ag>P[1].mx.ag?[0,1]:P[0].mx.ag<P[1].mx.ag?[1,0]:pick([[0,1],[1,0]]);
  const eligible=target=>CH[target.key].T.filter(banEligible);
- if(P[0].key=='itachi'&&SEL.banTechnique&&eligible(P[1]).some(t=>t.id==SEL.banTechnique))P[1].bannedTechniqueId=SEL.banTechnique;
- if(P[1].key=='itachi'){const options=eligible(P[0]);const preferred=options.filter(t=>t.t=='atk'&&!t.genjutsu).sort((a,b)=>(val(b.atk,P[0])||0)-(val(a.atk,P[0])||0))[0]||options[0];if(preferred)P[0].bannedTechniqueId=preferred.id}
+ if(CH[P[0].key].banAbility&&SEL.banTechnique&&eligible(P[1]).some(t=>t.id==SEL.banTechnique))P[1].bannedTechniqueId=SEL.banTechnique;
+ if(CH[P[1].key].banAbility){const options=eligible(P[0]);const preferred=options.filter(t=>t.t=='atk'&&!t.genjutsu).sort((a,b)=>(val(b.atk,P[0])||0)-(val(a.atk,P[0])||0))[0]||options[0];if(preferred)P[0].bannedTechniqueId=preferred.id}
  S.G={P,order,i:0,round:1,log:[],over:0,pend:null,msg:'',cpuMode:!!SEL.cpu,paused:false,speed:SEL.speed||1,timer:0,pendingFn:null};
  for(const f of P)if(f.bannedTechniqueId)log(1,`A fraqueza do seu jutsu... Sou eu!: Itachi bane ${CH[f===P[0]?P[1].key:P[0].key].T.find(t=>t.id==f.bannedTechniqueId)?.n||f.bannedTechniqueId} antes da luta.`);
  log(1,`${P[order[0]].n} começa (${P[order[0]].key=='minato'?'Relâmpago Amarelo da Folha':'maior AG ou sorteio'}).`);nextTurn()}
-export function nextTurn(){const f=cur();f.turns++;f.atk=0;f.genjutsuUsed=0;f.izanamiSkip=false;f.immobilizedThisTurn=f.controlled>0;if(f.immobilizedThisTurn){f.controlled--;if(f.controlDamage){f.cur.hp-=f.controlDamage;log(0,`${f.n} sofre ${fmt(f.controlDamage)} de dano enquanto está incapacitado (${f.controlled} turno(s) restante(s)).`)}else log(0,`${f.n} está imobilizado (${f.controlled} turno(s) restante(s)); só poderá usar técnicas instantâneas ou sem selos que sua ficha permita.`);if(f.controlled<=0)f.controlDamage=0}upkeep(f);if(chk())return;
+export function nextTurn(){const f=cur();S.G.lastTech=null;f.turns++;f.atk=0;f.genjutsuUsed=0;f.izanamiSkip=false;f.immobilizedThisTurn=f.controlled>0;if(f.immobilizedThisTurn){f.controlled--;if(f.controlDamage){f.cur.hp-=f.controlDamage;log(0,`${f.n} sofre ${fmt(f.controlDamage)} de dano enquanto está incapacitado (${f.controlled} turno(s) restante(s)).`)}else log(0,`${f.n} está imobilizado (${f.controlled} turno(s) restante(s)); só poderá usar técnicas instantâneas ou sem selos que sua ficha permita.`);if(f.controlled<=0)f.controlDamage=0}upkeep(f);{const rg=CH[f.key].regen;if(rg&&f.cur.hp>0&&f.cur.hp<f.mx.hp){const h=Math.min(f.mx.hp-f.cur.hp,Math.round(f.mx.hp*rg));f.cur.hp+=h;log(0,`${f.n} regenera ${fmt(h)} de HP (corpo de Edo Tensei).`)}}if(chk())return;
  if(f.izanamiTrapped){const threshold=Math.min(8,(f.izanamiLosses||0)+1),roll=Math.floor(Math.random()*8)+1;log(0,`Izanami: ${f.n} rola ${roll} no d8; precisa de ≤${threshold} para se libertar.`);if(roll<=threshold){f.izanamiTrapped=false;f.izanamiLosses=0;log(0,`${f.n} se liberta do loop do Izanami e pode agir neste turno.`)}else{f.izanamiLosses=threshold;f.izanamiSkip=true;log(0,`${f.n} permanece preso no loop e perde este turno (${threshold}/7 turnos perdidos).`);S.render();S.schedule(()=>{if(!chk())endTurn()},700);return}}
  S.render();if(!f.h)schedule(()=>aiTurn(f,opp(f)),800)}
 export function endTurn(){const G=S.G;cur().koto=0;cur().kn=0;cur().izanamiSkip=false;G.i++;if(G.i>1){G.i=0;tick()}if(chk())return;if(G.i===0&&resolveExhaustionTieBreak())return;nextTurn()}
@@ -66,7 +66,7 @@ export function scoreAiAttack(f,o,t,d=f.diff,T=CH[f.key].T){
  let score=(damage+cloneValue+control+vulnerability+continuing)*(1-escapeRisk)/cost;
  if(t.distraction&&!o.gender)score*=.5;
  if(t.distraction){const follow=T.find(q=>q.ambush);if(follow){const nextTarget={...o,on:{...o.on,distracted:1,surprised:1}};if(!why(f,nextTarget,follow)){const followScore=scoreAiAttack(f,nextTarget,follow,d,T);score+=followScore*(escOpts(f,nextTarget,follow).length?.35:1)}}}
- const pref={naruto:{clone:.12},'naruto-waves':{clone:.15,ambush:.08},sasuke:{ocular:.08,genjutsu:.2,lightning:.08},'sasuke-academy':{genjutsu:.2},itachi:{genjutsu:.2,mg:.12},shisui:{genjutsu:.2},minato:{}}[f.key]||{};
+ const pref={naruto:{clone:.12},'naruto-waves':{clone:.15,ambush:.08},sasuke:{ocular:.08,genjutsu:.2,lightning:.08},'sasuke-academy':{genjutsu:.2},itachi:{genjutsu:.2,mg:.12},shisui:{genjutsu:.2},minato:{}}[f.key]||(f.key.startsWith('itachi')?{genjutsu:.2,mg:.12}:{});
  if(t.genjutsu)score*=1+(pref.genjutsu||0);if(t.surprise)score*=1+(pref.ambush||0);if(t.ocular)score*=1+(pref.ocular||0);if(t.mg)score*=1+(pref.mg||0);if(t.elements?.includes('lightning'))score*=1+(pref.lightning||0);
  return score;
 }
