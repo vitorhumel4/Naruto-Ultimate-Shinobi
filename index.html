@@ -191,6 +191,98 @@
     .fighter-avatar { width: 64px; height: 80px; overflow: hidden; }
     .charlist button { display: flex; align-items: center; justify-content: center; gap: 8px; }
     .charlist button .pt { flex: 0 0 34px; width: 34px; height: 42px; border-radius: 6px; border: 1px solid var(--line-strong); }
+    /* Seleção de personagens: arena P1/grade/P2 inspirada na referência. */
+    #app.app--setup { width: min(100%, 1480px); max-width: none; }
+    .setup-screen { display: grid; gap: 14px; width: 100%; margin-inline: auto; }
+    .setup-header { gap: 10px; padding: 2px 2px 4px; }
+    .setup-header__intro { display: grid; gap: 4px; }
+    .setup-header__intro h1 { color: var(--gold-soft); font-size: clamp(25px, 4vw, 38px); }
+    .setup-subtitle { margin: 0; color: var(--muted); font-size: 13px; }
+    .setup-arena { display: grid; grid-template-columns: minmax(220px, .82fr) minmax(420px, 1.55fr) minmax(220px, .82fr); align-items: stretch; gap: 12px; }
+    .select-player, .selection-board, .setup-options { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(145deg, color-mix(in srgb, var(--surface) 92%, #243653), var(--surface)); box-shadow: 0 10px 28px rgb(0 0 0 / 20%); }
+    .select-player { --player-color: #ff5b64; --player-wash: rgb(255 91 100 / 13%); display: grid; align-content: start; gap: 10px; padding: 11px; border-color: color-mix(in srgb, var(--player-color) 58%, var(--line)); background: linear-gradient(155deg, var(--player-wash), var(--surface) 48%); }
+    .select-player--p2 { --player-color: #54b4ff; --player-wash: rgb(84 180 255 / 13%); }
+    .select-player.is-picking { box-shadow: 0 0 0 2px var(--player-color), 0 10px 30px color-mix(in srgb, var(--player-color) 22%, transparent); }
+    .select-player__activate { display: flex; min-height: 42px; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; border-color: color-mix(in srgb, var(--player-color) 50%, var(--line)); background: color-mix(in srgb, var(--player-color) 12%, var(--surface-raised)); }
+    .select-player__identity { display: inline-flex; align-items: center; gap: 8px; }
+    .select-player__identity b { display: grid; width: 30px; height: 26px; place-items: center; border-radius: 6px; background: var(--player-color); color: #101827; font-size: 12px; }
+    .select-player__identity span, .select-player__prompt { color: var(--player-color); font-size: 9px; font-weight: 900; letter-spacing: 1px; }
+    .select-player__prompt { color: var(--muted); }
+    .select-player__body { display: grid; grid-template-columns: minmax(82px, .8fr) minmax(0, 1.2fr); align-items: center; gap: 10px; }
+    .select-player__portrait { aspect-ratio: 4 / 5; min-width: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--player-color) 60%, var(--line)); border-radius: 11px; background: radial-gradient(ellipse at 50% 25%, color-mix(in srgb, var(--player-color) 26%, var(--surface-raised)), var(--surface-raised)); }
+    .select-player__portrait .pt { border-radius: 10px; }
+    .select-player__portrait .pt img { object-fit: contain; object-position: center bottom; }
+    .select-player__meta { display: grid; align-content: center; gap: 4px; min-width: 0; }
+    .select-player__family, .select-player__phase { color: var(--player-color); font-size: 8px; font-weight: 900; letter-spacing: .85px; text-transform: uppercase; }
+    .select-player__name { margin: 0; overflow-wrap: anywhere; color: var(--text); font-family: var(--font-ui); font-size: clamp(14px, 1.3vw, 18px); font-weight: 800; line-height: 1.15; }
+    .select-player__phase { color: var(--muted-soft); font-size: 7px; }
+    .select-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+    .select-stat { display: grid; min-width: 0; gap: 2px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 7px; background: rgb(5 11 20 / 24%); }
+    .select-stat span { color: var(--muted-soft); font-size: 8px; font-weight: 850; letter-spacing: .7px; }
+    .select-stat b { overflow: hidden; color: var(--text); font-size: clamp(9px, .82vw, 11px); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+    .select-passives { border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
+    .select-passives summary { padding: 7px 1px 2px; color: var(--player-color); font-size: 10px; font-weight: 800; }
+    .select-passives ul { display: grid; gap: 5px; max-height: 150px; overflow: auto; margin: 4px 0 0; padding-left: 17px; color: var(--text); line-height: 1.35; }
+    .selection-board { display: grid; align-content: start; gap: 10px; padding: 12px; border-color: color-mix(in srgb, var(--gold) 32%, var(--line)); background: radial-gradient(ellipse at 50% 0%, rgb(242 181 60 / 8%), transparent 45%), var(--surface); }
+    .selection-board__heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .selection-board__heading .eyebrow { margin-bottom: 2px; color: var(--gold-soft); }
+    .selection-board__heading h2, .setup-options__heading h2 { margin: 0; color: var(--text); font-family: var(--font-ui); font-size: 17px; font-weight: 850; }
+    .selection-board__active { flex: 0 0 auto; padding: 5px 8px; border: 1px solid var(--p1); border-radius: 999px; color: var(--p1); font-size: 8px; font-weight: 900; letter-spacing: .7px; }
+    .selection-board__active--ai { border-color: var(--p2); color: var(--p2); }
+    .roster-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+    .selection-tile { display: grid; min-width: 0; min-height: 0; align-content: start; justify-items: stretch; gap: 3px; padding: 5px; border-color: var(--line); background: linear-gradient(180deg, var(--surface-raised), color-mix(in srgb, var(--surface) 82%, #080e18)); text-align: center; }
+    .selection-tile:hover:not(:disabled) { border-color: var(--gold); background: var(--surface-hover); }
+    .selection-tile.has-p1 { border-color: color-mix(in srgb, var(--p1) 75%, var(--line)); }
+    .selection-tile.has-p2 { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p2) 55%, transparent); }
+    .selection-tile__portrait { position: relative; display: block; width: 100%; aspect-ratio: 4 / 4.7; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 7px; background: radial-gradient(ellipse at 50% 25%, #314361, #111b2c); }
+    .selection-tile__portrait .pt { border-radius: 6px; }
+    .selection-tile__portrait .pt img { object-fit: cover; object-position: top center; }
+    .selection-tile__portrait .pt b { color: var(--gold-soft); font-family: var(--font-title); font-size: 24px; }
+    .selection-tile__badges { position: absolute; inset: 4px 3px auto; display: flex; justify-content: space-between; pointer-events: none; }
+    .selection-tile__badges i { padding: 2px 4px; border-radius: 4px; background: var(--p1); color: #fff; font-size: 8px; font-style: normal; font-weight: 900; }
+    .selection-tile__badges i + i { margin-left: auto; background: var(--p2); }
+    .selection-tile.has-p2:not(.has-p1) .selection-tile__badges i { background: var(--p2); }
+    .selection-tile.has-p1.has-p2 .selection-tile__badges i:first-child { background: var(--p1); }
+    .selection-tile.has-p1.has-p2 .selection-tile__badges i:last-child { background: var(--p2); }
+    .selection-tile__family { overflow: hidden; color: var(--gold-soft); font-size: 7px; font-weight: 900; letter-spacing: .7px; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+    .selection-tile__name { display: -webkit-box; min-height: 24px; overflow: hidden; color: var(--text); font-size: 9px; line-height: 1.2; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .selection-board__hint { margin: 0; color: var(--muted-soft); font-size: 9px; text-align: center; }
+    .setup-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 8px 12px; padding: 12px; }
+    .setup-options__heading { grid-column: 1 / -1; display: flex; align-items: end; justify-content: space-between; gap: 8px; padding: 0 2px 3px; border-bottom: 1px solid var(--line); }
+    .setup-options__heading .eyebrow { margin-bottom: 2px; }
+    .setup-setting { min-width: 0; }
+    .setup-setting h3 { margin: 2px 0 6px; }
+    .setup-setting--ban { grid-column: 1 / -1; }
+    .setup-setting--toggles { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 7px; }
+    .setup-setting--toggles .check, .setup-setting--toggles .speed { min-width: 0; margin: 0; }
+    .setup-setting--toggles .speed { padding: 7px 9px; }
+    .setup-start { grid-column: 1 / -1; justify-self: center; width: min(100%, 420px); }
+    @media (min-width: 1320px) { .roster-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+    @media (max-width: 980px) {
+      .setup-arena { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "roster roster" "p1 p2"; }
+      .selection-board { grid-area: roster; }
+      .select-player--p1 { grid-area: p1; }
+      .select-player--p2 { grid-area: p2; }
+      .roster-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      .setup-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 620px) {
+      #app.app--setup { padding: max(10px, var(--safe-top)) 10px max(14px, var(--safe-bottom)); }
+      .setup-header__intro h1 { font-size: 27px; }
+      .setup-subtitle { font-size: 11px; }
+      .setup-arena { grid-template-columns: minmax(0, 1fr); grid-template-areas: "roster" "p1" "p2"; gap: 9px; }
+      .selection-board { padding: 9px; }
+      .selection-board__heading h2 { font-size: 15px; }
+      .roster-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+      .selection-tile { padding: 4px; }
+      .select-player { grid-template-columns: minmax(0, 1fr); padding: 9px; }
+      .select-player__body { grid-template-columns: 94px minmax(0, 1fr); }
+      .select-player__portrait { max-height: 118px; }
+      .select-player__name { font-size: 16px; }
+      .setup-options { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 10px; }
+      .setup-options__heading, .setup-setting--ban, .setup-start { grid-column: 1; }
+      .setup-setting--toggles { grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
   <link rel="stylesheet" href="css/theme.css">
 </head>

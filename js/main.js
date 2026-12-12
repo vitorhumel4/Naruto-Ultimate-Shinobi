@@ -2,7 +2,7 @@
 import {CH} from './data/characters.js';
 import {MOD,SUS} from './data/shared/modes.js';
 import {FLAG} from './data/shared/flags.js';
-import {S,DIFF,fmt,val,cur,defOf,why,cst,pick,upOf,reactionOf,velOf,banEligible} from './engine/rules.js';
+import {S,DIFF,fmt,val,cur,defOf,why,cst,pick,upOf,reactionOf,velOf} from './engine/rules.js';
 import {start,schedule,aiTurn,setBattleSpeed,remainingDelay} from './engine/battle.js';
 import {act} from './engine/effects.js';
 import {attack} from './engine/combat.js';
@@ -10,6 +10,7 @@ import {chk} from './engine/rules.js';
 import {endTurn} from './engine/battle.js';
 import {log} from './engine/rules.js';
 import {portrait} from './data/portraits.js';
+import {selectionScreen} from './selection-screen.js';
 const $=s=>document.querySelector(s);
 function go(i){const G=S.G,t=G.ui[i],f=G.P[0],o=G.P[1];if(!f.h||!t||G.pend||G.over||cur()!==f||why(f,o,t))return;
  if(t.ambush){const choices=CH[f.key].T.filter(q=>q.id==='taifis'||q.t==='atk'&&!q.genjutsu&&!q.ambush&&!why(f,o,q));if(!choices.length)return;const names=choices.map((q,n)=>`${n+1}. ${q.n}`).join('\n'),raw=window.prompt(`Escolha o golpe executado no Ataque Inesperado:\n${names}`, '1');if(raw===null)return;const selected=choices[Number(raw)-1];if(!selected){window.alert('Escolha inválida.');return}const clone=f.cloneCount>0&&window.confirm('Consumir 1 Clone das Sombras como executor?');attack(f,o,{...t,atk:selected.atk??f.mx.atk,fis:selected.fis,ck:(t.ck||0)+(selected.ck||0),ag:(t.ag||0)+(selected.ag||0),hp:selected.hp,needsKunai:selected.needsKunai,kunaiBonus:selected.kunaiBonus,followupId:selected.id,consumeClone:clone}) ;return}
@@ -31,16 +32,13 @@ function card(f){
 }
 function btn(t,i,f,o){const w=why(f,o,t),c=[];for(const[k,l]of[['ck','CK'],['ag','AG'],['hp','HP']])if(t[k])c.push(l+' '+fmt(cst(f,t,k)));const a=t.atk?'ATK '+fmt(val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&f.on.kunai?t.kunaiBonus:0)):'';const u=upOf(t),up=u?['ck','hp','ag'].filter(k=>u[k]).map(k=>k.toUpperCase()+' '+fmt(u[k])+'/turno').join(' · '):'';
  return`<div class=tech><button ${w?'disabled':''} onclick="go(${i})"><b>${(t.grp||(t.t=='flag'&&(t.ocular||t.sensorLevel))||(t.persistentDefense&&f.on[t.id]))&&f.on[t.id]?'Desativar ':''}${t.n}</b><small>Rank ${t.rk}${a?' · '+a:''}${c.length?' · Custo '+c.join(' · '):''}${up?' · Manutenção '+up:''}${t.persistentDefense?' · Defesa persistente':''}${t.t=='atk'&&({'S':1,'SS':2,'SSS':3}[t.rk])?' · Recarga '+(t.cd??({'S':1,'SS':2,'SSS':3}[t.rk]))+' turno(s)':''}${w?' · '+w:''}</small></button>${t.desc||t.longDesc?`<details><summary>Ver detalhes da técnica</summary><p>${t.longDesc||t.desc}</p></details>`:''}</div>`}
+function setPicker(side){if(side!=='me'&&side!=='ai')return;S.SEL.pick=side;render()}
+function chooseCharacter(key){if(!CH[key])return;const side=S.SEL.pick==='ai'?'ai':'me';S.SEL[side]=key;S.SEL[side+'Group']=key.startsWith('naruto')?'naruto':key.startsWith('sasuke')?'sasuke':key.startsWith('itachi')?'itachi':key.startsWith('minato')?'minato':key;S.SEL.banTechnique='';render()}
 function render(){const G=S.G,SEL=S.SEL,app=$('#app');
  if(!G){
-  const groupOf=c=>c.startsWith('naruto')?'naruto':c.startsWith('sasuke')?'sasuke':c.startsWith('itachi')?'itachi':c.startsWith('minato')?'minato':c;
-  const groups=[...new Set(Object.keys(CH).map(groupOf))];
-  const groupName=g=>({naruto:'Naruto',sasuke:'Sasuke',shisui:'Shisui Uchiha',itachi:'Itachi Uchiha',minato:'Minato Namikaze'}[g]||g);
-  const pk=k=>{const selectedGroup=SEL[k+'Group']||groupOf(SEL[k]);const members=Object.keys(CH).filter(c=>groupOf(c)===selectedGroup);return `<div class="selectflow"><h3>1. Escolha o personagem</h3><div class="charlist">${groups.map(g=>`<button class="${selectedGroup===g?'sel':''}" onclick="SEL.${k}Group='${g}';render()">${portrait(g,groupName(g))}<span>${groupName(g)}</span></button>`).join('')}</div><h3>2. Escolha a versão/fase</h3><div class="charlist">${members.map(c=>`<button class="${SEL[k]===c?'sel':''}" onclick="SEL.${k}Group='${selectedGroup}';SEL.${k}='${c}';SEL.banTechnique='';render()">${portrait(c,CH[c].n)}<span>${CH[c].n}</span></button>`).join('')}</div></div>`};
-  const banOptions=CH[SEL.ai].T.filter(banEligible);
-  const banBox=CH[SEL.me]?.banAbility?`<h2>Passiva — A fraqueza do seu jutsu... Sou eu!</h2><label class="check">Técnica do oponente a banir <select onchange="SEL.banTechnique=this.value"><option value="">Não banir</option>${banOptions.map(t=>`<option value="${t.id}" ${SEL.banTechnique==t.id?'selected':''}>${t.n} · Rank ${t.rk}</option>`).join('')}</select></label><small class="setup-note">Escolha uma técnica do oponente antes da luta. Modos, sensoriais, dōjutsus e armamentos não são elegíveis.</small>`:'';
-  app.innerHTML=`<main class="setup-screen"><header class="setup-header"><div class="brandline"><span class="brand-icon" aria-hidden="true">忍</span><span class="brand-name">NARUTO: DUELO SHINOBI</span><span class="brand-context">MODO 1 VS 1</span></div><div><span class="eyebrow">PREPARAÇÃO</span><h1>Monte seu duelo</h1><p class="setup-subtitle">Escolha os combatentes e ajuste a partida.</p></div></header><section class="setup-card"><h2>Seu personagem</h2>${pk('me')}</section><section class="setup-card"><h2>Oponente</h2>${pk('ai')}</section><section class="setup-card"><h2>Configurações da luta</h2>${banBox}<h3>Dificuldade da CPU</h3><div class="row">${DIFF.map((n,i)=>`<button class="${SEL.d==i?'sel':''}" onclick="SEL.d=${i};render()">${n}</button>`).join('')}</div><label class="check"><input type="checkbox" ${SEL.cpu?'checked':''} onchange="SEL.cpu=this.checked;render()"> Assistir CPU x CPU</label><label class="speed"><span>Velocidade inicial</span><select onchange="setSpeed(this.value)"><option value="1" ${SEL.speed==1?'selected':''}>1×</option><option value="2" ${SEL.speed==2?'selected':''}>2×</option><option value="4" ${SEL.speed==4?'selected':''}>4×</option></select></label><button class="go" onclick="start()">${SEL.cpu?'Iniciar CPU x CPU':'Começar duelo'}</button></section></main>`;return
+  app.classList.add('app--setup');app.innerHTML=selectionScreen(SEL);return
  }
+ app.classList.remove('app--setup');
  const me=G.P[0],ai=G.P[1],current=cur();G.ui=[];
  const turnText=G.over?'Combate encerrado':G.paused?'Partida pausada':current===me?'Sua vez':`Turno de ${current.n}`;
  const lastLog=G.log.length?G.log[G.log.length-1][1]:'A luta ainda não começou.';
@@ -69,4 +67,4 @@ function render(){const G=S.G,SEL=S.SEL,app=$('#app');
  h+=`</main>`;app.innerHTML=h;const l=$('#log');if(l)l.scrollTop=l.scrollHeight
 }
 S.render=render;
-Object.assign(window,{SEL:S.SEL,render,start,go,esc,pass,setClones,togglePause,setSpeed,toggleEyes,newDuel(){S.G=null;render()}});render();
+Object.assign(window,{SEL:S.SEL,render,start,go,esc,pass,setClones,togglePause,setSpeed,toggleEyes,setPicker,chooseCharacter,newDuel(){S.G=null;render()}});render();

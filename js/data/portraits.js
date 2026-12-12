@@ -6,12 +6,12 @@ export const PASTA = 'imagens/';
 
 export const PORTRAITS = {
   // key do personagem : { arquivo, base (opcional) }
-  'naruto':         { arquivo: 'naruto.png' },
-  'naruto-waves':   { arquivo: 'naruto-pais-das-ondas.png', base: 'naruto' },
+  'naruto':         { arquivo: 'naruto-full.png' },
+  'naruto-waves':   { arquivo: 'naruto-waves.png', base: 'naruto' },
   'sasuke':         { arquivo: 'Sasuke.png' },
   'sasuke-academy': { arquivo: 'sasuke-academia.png', base: 'sasuke' },
-  'shisui':         { arquivo: 'shisui.png' },
-  'itachi':         { arquivo: 'itachi.png' },
+  'shisui':         { arquivo: 'shisui-full.png' },
+  'itachi':         { arquivo: 'itachi-full.png' },
   'itachi-crianca':         { arquivo: 'itachi-crianca.png', base: 'itachi' },
   'itachi-anbu':            { arquivo: 'itachi-anbu.png', base: 'itachi' },
   'itachi-massacre':        { arquivo: 'itachi-massacre.png', base: 'itachi' },
