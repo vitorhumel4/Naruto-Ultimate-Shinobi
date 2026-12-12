@@ -12,6 +12,13 @@ export const PORTRAITS = {
   'sasuke-academy': { arquivo: 'sasuke-academia.png', base: 'sasuke' },
   'shisui':         { arquivo: 'shisui.png' },
   'itachi':         { arquivo: 'itachi.png' },
+  'itachi-crianca':         { arquivo: 'itachi-crianca.png', base: 'itachi' },
+  'itachi-anbu':            { arquivo: 'itachi-anbu.png', base: 'itachi' },
+  'itachi-massacre':        { arquivo: 'itachi-massacre.png', base: 'itachi' },
+  'itachi-akatsuki':        { arquivo: 'itachi-akatsuki.png', base: 'itachi' },
+  'itachi-akatsuki-doente': { arquivo: 'itachi-akatsuki-doente.png', base: 'itachi-akatsuki' },
+  'itachi-guerra':          { arquivo: 'itachi-guerra.png', base: 'itachi' },
+  'itachi-full':            { arquivo: 'itachi-full.png', base: 'itachi' },
   'minato':         { arquivo: 'minato.png' },
 };
 
