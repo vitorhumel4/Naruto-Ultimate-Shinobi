@@ -43,9 +43,48 @@ const MINATO=[
  attack('earthProjectile','Doton: Técnica do Projétil de Terra','B',10000,{ck:1000,tg:15,elements:['earth'],esc:['ev','cint'],desc:'Ataque de 10.000 ATK; custa 1.000 CK.'})
 ];
 
-export default {
- key:'minato',n:'Minato Namikaze',shadowCloneLimit:2,
- passives:['Relâmpago Amarelo da Folha: Minato sempre começa a luta, independentemente da AG.','O Herói de Konoha: quando um aliado está prestes a morrer, Minato o salva por Hiraishin sem custo e sem preparação, se for possível. O protótipo é 1v1 e não simula aliados, então esse salvamento não é acionado.','Limite de 2 Clones das Sombras.'],
- st:{atk:35000,def:30000,hp:700000,ag:450000,ck:350000},
- T:[...KUNAI_COMMON,...MINATO]
+// ---------- Versões do Minato ----------
+const TXT_RELAMPAGO='Relâmpago Amarelo da Folha: Minato sempre começa a luta, independentemente da AG.';
+const TXT_HEROI='O Herói de Konoha: quando um aliado está prestes a morrer, Minato o salva por Hiraishin sem custo e sem preparação, se for possível. O protótipo é 1v1 e não simula aliados, então esse salvamento não é acionado.';
+const TXT_REFLEXOS='Reflexos de Campo: ganha +1 de reação contra ataques que ultrapassem sua DEF.';
+const TXT_PESO='Peso do Manto: +20% de ATK ao usar Kunai.';
+const TXT_LEGADO='Legado: -20% de CK ao usar selamentos.';
+const TXT_DETERMINACAO='Determinação do Quarto Hokage: com menos de 20% do HP total, suas técnicas exigem +1 nível de velocidade (Vell) para serem escapadas.';
+const TXT_REANIMADO='Corpo Reanimado / Fôlego Inesgotável: na condição de Edo Tensei, seu HP é regenerativo (recupera 15% do HP máximo por turno e não cai de 1 por dano comum). Na prática, um Edo Tensei só pode ser derrotado por selamentos ou ataques ilimitados. Corpos Edo Tensei vêm com os demais atributos 20% mais fracos que o original.';
+const TXT_CLONES='Limite de 2 Clones das Sombras.';
+
+// Técnicas da lista de fases que já existem no jogo. As demais técnicas do Minato (taijutsu, itens, elementais)
+// continuam em todas as versões. Itens da lista que ainda não existem não aparecem aqui.
+const GATED=['rasenganMinato','rasgMinato','forca','sabio','sensorSabio','chakraArm'];
+const KIT_JONNIN=['rasenganMinato'];
+const KIT_HOKAGE=['rasenganMinato','rasgMinato','forca'];
+const KIT_GUERRA=[...KIT_HOKAGE,'sabio','sensorSabio','chakraArm'];
+const KIT_CANONICO=['rasenganMinato','rasgMinato','sabio','sensorSabio','chakraArm'];
+
+const versao=(key,n,st,kit,o)=>{
+ const {reflexos=false,heroi=false,peso=false,legado=false,det=false,edo=false}=o;
+ const passives=[TXT_RELAMPAGO];
+ if(reflexos)passives.push(TXT_REFLEXOS);
+ if(heroi)passives.push(TXT_HEROI);
+ if(peso)passives.push(TXT_PESO);
+ if(legado)passives.push(TXT_LEGADO);
+ if(det)passives.push(TXT_DETERMINACAO);
+ if(edo)passives.push(TXT_REANIMADO);
+ passives.push(TXT_CLONES);
+ const T=[...KUNAI_COMMON,...MINATO].filter(t=>!GATED.includes(t.id)||!kit||kit.includes(t.id));
+ return {key,n,shadowCloneLimit:2,passives,st,T,
+  alwaysFirst:true,fieldReflexes:reflexos,kunaiBoost:peso?.2:0,sealDiscount:legado?.2:0,lastStand:det,
+  regen:edo?.15:0,reanimado:edo};
 };
+const S_=(atk,def,hp,ag,ck)=>({atk,def,hp,ag,ck});
+
+// Minato Canônico é a versão-base (key 'minato'); as demais usam o prefixo 'minato-'.
+export const minatoVersions=[
+ versao('minato-jonnin','Minato — Jōnin',S_(22000,18000,42000,34000,95000),KIT_JONNIN,{reflexos:true}),
+ versao('minato-hokage','Minato — Hokage (antes da Kurama)',S_(34000,28000,68000,46000,150000),KIT_HOKAGE,{heroi:true,peso:true,legado:true}),
+ // Edo Tensei: HP "Regenerativo" (HP-base 54.400 = 80% do Hokage) e CK "Ilimitado" (exibido assim).
+ versao('minato-guerra','Minato — Guerra (Edo Tensei)',S_(27000,22000,54400,37000,1e9),KIT_GUERRA,{heroi:true,edo:true}),
+ versao('minato-full','Minato — Full',S_(54000,45000,125000,64000,260000),null,{heroi:true}),
+];
+
+export default versao('minato','Minato — Canônico',S_(48000,40000,110000,58000,240000),KIT_CANONICO,{heroi:true,det:true});
