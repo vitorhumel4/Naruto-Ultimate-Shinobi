@@ -16,12 +16,17 @@ function activeSensors(f,target=null){return CH[f.key].T.filter(t=>(t.sensor||t.
 export function sensorLevel(f,target=null){return activeSensors(f,target).reduce((level,t)=>Math.max(level,t.sensorLevel||1),0)}
 function advancedSensorLevel(f){return activeSensors(f).filter(t=>!t.commonSensor).reduce((level,t)=>Math.max(level,t.sensorLevel||1),0)}
 export function canSense(f,required=1,target=null){return activeSensors(f,target).some(t=>(t.sensorLevel||1)>=required)}
+// Passivas do Minato
+export const usesKunai=(f,t)=>!!f.on.kunai&&!!(t.needsKunai||t.kunaiBonus||['kunaiThrow','ookiiKunai','throwOokiiKunai'].includes(t.id));
+export const kunaiMult=(f,t)=>CH[f.key].kunaiBoost&&usesKunai(f,t)?1+CH[f.key].kunaiBoost:1;
+export const lastStandReact=f=>CH[f.key].lastStand&&f.cur.hp<f.mx.hp*.2?1:0;
+export const fieldReflex=(o,power)=>CH[o.key].fieldReflexes&&power>defOf(o)?1:0;
 export function reactionOf(f){let r=f.baseReaction??1;if(f.eyesLost<2)for(const k in f.on){if(k=='shar')r=Math.max(r,3);if(k=='mang'||k=='prev')r=Math.max(r,4);if(MOD[k]&&MOD[k].react)r=Math.max(r,MOD[k].react)}return Math.max(r,advancedSensorLevel(f))}
 export function hasNature(f,nature){return CH[f.key].T.some(t=>t.id!==`rockDome`&&elementsOf(t).includes(nature))}
 export const upOf=t=>t.up||(t.t=='mode'&&MOD[t.id]?.up)||(t.t=='flag'&&FLAG[t.id]?.up)||(t.t=='sus'&&SUS[t.s]?.up)||null;
 export const escList=(f,t)=>f.on.rastro&&f.key=='shisui'&&t.t=='atk'&&t.fis&&t.esc.length?['v4']:t.esc||[];
 export const cst=(f,t,k)=>{const ch=CH[f.key];let v=(t[k]||0)*(t.t=='clone'?(t.count||1):1);
- if(k=='ck'){let m=1;if(ch.ckEff&&(t.genjutsu||t.ocular||t.mg))m-=ch.ckEff;if(ch.ironWill&&f.cur.hp<f.mx.hp*.4)m-=ch.ironWill;v*=Math.max(.2,m)}
+ if(k=='ck'){let m=1;if(ch.sealDiscount&&t.seal)m-=ch.sealDiscount;if(ch.ckEff&&(t.genjutsu||t.ocular||t.mg))m-=ch.ckEff;if(ch.ironWill&&f.cur.hp<f.mx.hp*.4)m-=ch.ironWill;v*=Math.max(.2,m)}
  return Math.round(v)};
 export const cooldownOf=t=>t.cd??({S:1,SS:2,SSS:3}[t.rk]||0);
 export const banEligible=t=>!['mode','equip','sus','koto','massacre'].includes(t.t)&&!t.sensor&&!t.sensorLevel&&!t.ocular&&!t.dojutsu&&!t.armament&&!t.weapon;
@@ -31,7 +36,7 @@ export function canPerceive(attacker,defender,t={}){const obstructed=hiddenPosit
 export function hasVisualContact(f,o,t={}){if(t.visualBypass||t.id=='koto')return true;if(f.eyesLost>=2||o.eyesLost>=2||f.eyesClosed||o.eyesClosed||f.on.blind||o.on.blind||f.on.blinded||o.on.blinded||f.on.visualBlocked||o.on.visualBlocked)return false;const blocked=new Set(['underground','dome','water','giant']);if(blocked.has(f.position)||blocked.has(o.position))return false;if((f.position=='air')!==(o.position=='air'))return false;return true}
 function hasListedEscapeNow(attacker,target,t){
  const power=val(t.atk,attacker)+(t.fis?attacker.mx.atk:0),agCost=Math.max(2000,Math.round(power*.03)),ckCost=Math.max(1000,Math.round(power*.03));
- if(!canPerceive(attacker,target,t)||reactionOf(target)<(t.speed||1))return false;
+ if(!canPerceive(attacker,target,t)||reactionOf(target)+fieldReflex(target,power)<(t.speed||1)+lastStandReact(attacker))return false;
  for(const e of escList(attacker,t)){
   if(e=='ev'&&target.cur.ag>agCost)return true;
   if(e=='cint'&&t.tg<=15&&target.cur.ck>ckCost)return true;
