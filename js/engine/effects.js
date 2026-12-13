@@ -2,6 +2,7 @@
 import {MOD,SUS} from '../data/shared/modes.js';
 import {FLAG} from '../data/shared/flags.js';
 import {S,log,cst} from './rules.js';
+import {recordAdaptiveMatch} from './ai-adaptive.js';
 export function setMode(f,id,on,durationOverride){const b=MOD[id].b,s=on?1:-1;
  for(const k in b){f.mx[k]+=s*b[k];if(k!='atk'&&k!='def'){if(on)f.cur[k]+=b[k];else f.cur[k]=Math.min(f.cur[k],f.mx[k])}}
  if(on)f.on[id]=durationOverride??MOD[id].t??99;else delete f.on[id]}
@@ -28,4 +29,4 @@ export function upkeep(f){const l=[];for(const id in f.on){const u=MOD[id]?MOD[i
 }
 export function tick(){const G=S.G;for(const f of G.P){for(const id in f.on)if(f.on[id]<99){if(--f.on[id]<=0){off(f,id);log(0,`${FLAG[id]?.n||MOD[id]?.n||id} de ${f.n} terminou.`)}}
  for(const k in f.cd)if(f.cd[k]>0)f.cd[k]--}
- G.round++;if(G.round>40){const[a,b]=G.P,pa=a.cur.hp/a.mx.hp,pb=b.cur.hp/b.mx.hp;G.over=1;G.round=40;G.msg=pa==pb?'Empate: limite de 40 rodadas.':(pa>pb?a:b).n+' vence por pontos (maior % de HP após 40 rodadas).';log(1,G.msg);S.render()}}
+ G.round++;if(G.round>40){const[a,b]=G.P,pa=a.cur.hp/a.mx.hp,pb=b.cur.hp/b.mx.hp;G.over=1;G.round=40;G.winnerSlot=pa==pb?null:pa>pb?0:1;G.msg=pa==pb?'Empate: limite de 40 rodadas.':(pa>pb?a:b).n+' vence por pontos (maior % de HP após 40 rodadas).';log(1,G.msg);recordAdaptiveMatch(G,S.SEL);S.render()}}

@@ -14,7 +14,7 @@ js/data/characters.js — registro central (CH). js/data/shared/ contém modos, 
 Para adicionar um personagem: crie js/characters/novo.js e inclua-o na lista de js/data/characters.js. Na seleção, as versões de Naruto e Sasuke estão organizadas em duas etapas: personagem-base e versão/fase.
 
 Regras e recursos nesta atualização
-As versões gerais já existentes permanecem separadas das versões piloto: Naruto — País das Ondas (ATK 4.500, DEF 4.000, HP 12.000, AG 5.500, CK 28.000; 12 clones) e Sasuke — Academia (ATK 4.000, DEF 3.500, HP 7.000, AG 5.500, CK 12.000; 8 clones). O HP piloto não é dobrado. As fichas gerais de Naruto/Sasuke/Shisui/Itachi e Minato não foram escaladas por esta alteração; Minato permanece com ATK 35.000, DEF 30.000, HP 700.000, AG 450.000 e CK 350.000 e sempre começa a luta.
+As versões gerais já existentes permanecem separadas das versões piloto: Naruto — País das Ondas (ATK 4.500, DEF 4.000, HP 12.000, AG 5.500, CK 28.000; 12 clones) e Sasuke — Academia (ATK 4.000, DEF 3.500, HP 7.000, AG 5.500, CK 12.000; 8 clones). O HP piloto não é dobrado. Minato Canônico tem ATK 48.000, DEF 40.000, HP 110.000, AG 58.000 e CK 240.000; sua passiva faz com que sempre comece a luta.
 Limites nas fichas gerais: Naruto 10, Sasuke 8, Shisui 2, Itachi 2 e Minato 2 Clones das Sombras. Apenas clones das sombras usam esses limites. Clones de água/corvos ainda não foram implementados; deverão ter regras próprias. Criação em lote custa 500 CK por clone.
 Cooldown padrão dos ataques: rank S = 1 turno, SS = 2 e SSS = 3; o valor individual da ficha prevalece. Dōjutsu e modos não recebem o padrão.
 Técnicas com múltiplos alvos usam clones para representar alvos/interceptações adicionais no protótipo 1v1; isso não substitui um futuro modo de equipes.
@@ -28,7 +28,7 @@ Clones das sombras absorvem um ataque cada e interceptam Genjutsu. Genjutsu: Sha
 A interface mostra níveis de velocidade/reação e gasto contínuo de CK/HP/AG por rodada dos modos ativos e do Susanoo.
 Naruto — País das Ondas tem Improviso Puro (ataques surpresa exigem +1 nível de Reação para escapes/defesas reativas) e Teimosia Inquebrável (+20% aos atributos-base se lutar com aliado cuja soma de atributos-base seja menor). Teimosia está registrada, mas não dispara no modo 1v1, que não tem aliados.
 A expansão parcial do piloto inclui Kai genérico (contra Genjutsu até Rank A, custo igual ao CK gasto), Jutsu Sexy para distração, Ataque Inesperado (3 usos; o defensor precisa de Reação 2 para usar os escapes previstos; 800 AG mais os custos do golpe escolhido; pode consumir clone executor) e Mega Rugido (ATK atual +10.000, 5.000 CK, curto alcance, cooldown 1, Manto de Zero Caudas; bloqueia projéteis de armamentos como reação). O catálogo completo das fases e os efeitos de movimentação/névoa do Manto ainda não estão implementados; consulte PILOTO-PENDENCIAS.md.
-A IA agora desconta risco de escape e custo na avaliação de ataques, valoriza efeitos de controle/vulnerabilidade e combina distração com Ataque Inesperado quando a sequência é útil. A IA Difícil não ativa um sensor automaticamente no primeiro turno.
+A IA oferece Fácil, Médio, Difícil, Muito difícil e Adaptativo. A dificuldade altera a qualidade de decisão, nunca os atributos ou regras do combate. Ameaça, classificação de técnicas e personalidade por ficha controlam a liberação de poder; consulte [IA-DIFICULDADES.md](IA-DIFICULDADES.md).
 
 Limitações conhecidas
 Punho Adamantino e Selo Amaldiçoado não podem ser desativados manualmente; só caem por falta de recursos. Punho Adamantino não tem o cooldown de 2 turnos ao desativar.
@@ -40,24 +40,26 @@ Amaterasu: Camada Dupla exige Susanoo Corpo Completo com Armadura, mas a ficha d
 A interface foi testada no Chromium em 1344×756, 975×450, 1000×450, 844×390 landscape e 390×844 portrait. Os dois combatentes ficaram visíveis, não houve rolagem vertical em landscape, imagens quebradas nem erros JavaScript. Em portrait aparece a dica para girar o dispositivo e os painéis continuam acessíveis por rolagem.
 
 Testes
-node tests/battle-screen-smoke.mjs passou: valida os 18 IDs, caminhos locais, HUD, categorias, prévia, clones, estados, log e turno perdido por Izanami. O teste de interação no Chromium iniciou uma luta, mostrou reações reais, permitiu selecionar e confirmar Rasengan e verificou o recolhimento do log; não registrou erros JavaScript.
+`node tests/engine-smoke.mjs`, `node tests/battle-screen-smoke.mjs` e `node tests/ai-smoke.mjs` validam o motor, a interface, as dificuldades, a ameaça, a contenção, as assinaturas e a adaptação.
 
-node tests/engine-smoke.mjs continua falhando no caso `itachi-crianca`: o teste exige a técnica comum `shadowClone`, ausente nessa ficha. Esse problema não foi alterado nesta atualização visual; nenhum arquivo de `js/engine/` foi modificado.
+`node tests/simulate-battles.mjs` executa a matriz nos cinco níveis, com PRNG seedável e timers virtuais. Os resultados e o benchmark pareado entre Difícil, Muito difícil e Médio estão em [SIMULACOES-RESULTADOS.md](SIMULACOES-RESULTADOS.md).
 
-node tests/simulate-battles.mjs executou 22.950 partidas, com 4 incompletas/timeouts. Quatro combinações excederam o limite de 10 empates em 50 partidas: Naruto Uzumaki × Minato — Canônico (28), Naruto Uzumaki × Minato — Guerra (35), Naruto Uzumaki × Minato — Full (38) e Minato — Canônico × Minato — Full (35), todas na dificuldade Difícil. A IA não foi alterada; os resultados completos estão em [SIMULACOES-RESULTADOS.md](SIMULACOES-RESULTADOS.md). Essa matriz é um novo ponto de comparação e não permite medir uma variação estatística contra o teste antigo.
+A execução documentada concluiu 38.250 partidas da matriz e 15.300 do benchmark, sem partidas incompletas ou confrontos acima de 20% de empates. Muito difícil venceu 67,9% das partidas contra 59,7% de Difícil no benchmark contra o jogador simulado em Médio.
 
 
 ## Tela de combate e assets visuais
 
 A tela cinematográfica está em `js/battle-screen.js` e `css/battle-screen.css`. Os assets ficam centralizados em `js/data/battle-assets.js`; caminhos relativos mantêm compatibilidade com publicação em subpastas do GitHub Pages. Retratos e sprites ausentes usam placeholders locais, sem depender de URLs externas. Consulte [GUIA-ASSETS-COMBATE.md](GUIA-ASSETS-COMBATE.md) para a tabela completa dos 18 personagens, caminhos esperados, dimensões recomendadas, associação no código e limitações de cenários/invocações.
 
-A alteração é visual e de integração com a interface. Não muda regras, cálculos, custos, atributos/tiers, passivas/efeitos, turnos, IA, disponibilidade de técnicas ou condições de vitória/derrota; a tela lê o estado produzido pelo motor.
+A implementação original da tela é visual e lê o estado do motor. A atualização posterior da IA está documentada em [IA-DIFICULDADES.md](IA-DIFICULDADES.md); nenhuma delas altera atributos, passivas ou regras de combate.
 
 ### Arquivos da atualização
 
-**Modificados:** `index.html` (carrega a folha da batalha), `js/main.js` (integra o renderizador e preserva os callbacks/reação), `js/data/portraits.js` (usa o mapa central), `README.md` (documentação, testes e Pages) e `SIMULACOES-RESULTADOS.md` (matriz atual de 22.950 partidas).
+**Modificados na atualização visual:** `index.html`, `js/main.js`, `js/data/portraits.js`, `README.md` e `SIMULACOES-RESULTADOS.md`.
 
-**Criados:** `js/battle-screen.js` (renderizador), `css/battle-screen.css` (layout responsivo), `js/data/battle-assets.js` (mapa de assets), `imagens/cenarios/arena-padrao.svg` e `imagens/sprites/placeholder-shinobi.svg` (reservas locais), `GUIA-ASSETS-COMBATE.md` (tabela e instruções) e `tests/battle-screen-smoke.mjs` (teste visual/estrutural). Nenhum arquivo em `js/engine/` foi alterado.
+**Criados na atualização visual:** `js/battle-screen.js`, `css/battle-screen.css`, `js/data/battle-assets.js`, `imagens/cenarios/arena-padrao.svg`, `imagens/sprites/placeholder-shinobi.svg`, `GUIA-ASSETS-COMBATE.md` e `tests/battle-screen-smoke.mjs`.
+
+**IA e dificuldades:** módulos em `js/data/ai-levels.js`, `js/data/ai-profiles.js` e `js/engine/ai-*.js`; seletor atualizado em `js/selection-screen.js`; smoke novo em `tests/ai-smoke.mjs`; documentação e matriz em `IA-DIFICULDADES.md` e `SIMULACOES-RESULTADOS.md`.
 
 ### Publicar no GitHub Pages
 

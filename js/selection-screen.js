@@ -1,5 +1,6 @@
 import {CH} from './data/characters.js';
 import {DIFF,fmt,banEligible} from './engine/rules.js';
+import {FIXED_AI_LEVELS} from './data/ai-levels.js';
 import {portrait} from './data/portraits.js';
 
 const familyOf=key=>key.startsWith('naruto')?'naruto':key.startsWith('sasuke')?'sasuke':key.startsWith('itachi')?'itachi':key.startsWith('minato')?'minato':key;
@@ -32,6 +33,16 @@ function rosterTile(key,character,SEL){
   </button>`;
 }
 
+function difficultyOptions(SEL){
+  return `<div class="setup-setting setup-setting--difficulty"><h3>Dificuldade da CPU</h3><div class="row" role="group" aria-label="Dificuldade da CPU">${DIFF.map((name,index)=>`<button type="button" class="${SEL.d===index?'sel':''}" aria-pressed="${SEL.d===index}" onclick="SEL.d=${index};render()">${name}</button>`).join('')}</div></div>`;
+}
+
+function adaptiveStartOptions(SEL){
+  if(SEL.d!==4)return '';
+  const level=Number.isInteger(SEL.adaptiveStart)?SEL.adaptiveStart:1;
+  return `<div class="setup-setting setup-setting--adaptive"><h3>Nível inicial do Adaptativo</h3><label class="adaptive-level-picker"><span>Começar em</span><select aria-label="Nível inicial da IA Adaptativa" onchange="SEL.adaptiveStart=Number(this.value);SEL.adaptiveStartChanged=true;render()">${FIXED_AI_LEVELS.map((item,index)=>`<option value="${index}" ${level===index?'selected':''}>${item.name}</option>`).join('')}</select></label><small class="setup-note">O jogo começa neste nível, ajusta a dificuldade durante a luta e salva o nível entre partidas.</small></div>`;
+}
+
 export function selectionScreen(SEL){
   const active=SEL.pick==='ai'?'ai':'me';
   SEL.pick=active;
@@ -45,6 +56,6 @@ export function selectionScreen(SEL){
       <section class="selection-board" aria-label="Elenco disponível"><div class="selection-board__heading"><div><span class="eyebrow">ELENCO DISPONÍVEL</span><h2>Escolha seu shinobi</h2></div><span class="selection-board__active selection-board__active--${active}">${active==='me'?'P1':'P2'} SELECIONA</span></div><div class="roster-grid">${characters.map(([key,character])=>rosterTile(key,character,SEL)).join('')}</div><p class="selection-board__hint">Selecione P1 ou P2 no painel lateral e toque em uma versão.</p></section>
       ${playerPanel('ai',SEL)}
     </section>
-    <section class="setup-options" aria-label="Configurações da partida"><div class="setup-options__heading"><span class="eyebrow">CONFIGURAÇÃO</span><h2>Regras da partida</h2></div>${banBox}<div class="setup-setting"><h3>Dificuldade da CPU</h3><div class="row">${DIFF.map((name,index)=>`<button type="button" class="${SEL.d===index?'sel':''}" onclick="SEL.d=${index};render()">${name}</button>`).join('')}</div></div><div class="setup-setting setup-setting--toggles"><label class="check"><input type="checkbox" ${SEL.cpu?'checked':''} onchange="SEL.cpu=this.checked;render()"> Assistir CPU x CPU</label><label class="speed"><span>Velocidade inicial</span><select onchange="setSpeed(this.value)"><option value="1" ${SEL.speed==1?'selected':''}>1×</option><option value="2" ${SEL.speed==2?'selected':''}>2×</option><option value="4" ${SEL.speed==4?'selected':''}>4×</option></select></label></div><button class="go setup-start" type="button" onclick="start()">${SEL.cpu?'Iniciar CPU x CPU':'Começar duelo'}</button></section>
+    <section class="setup-options" aria-label="Configurações da partida"><div class="setup-options__heading"><span class="eyebrow">CONFIGURAÇÃO</span><h2>Regras da partida</h2></div>${banBox}${difficultyOptions(SEL)}${adaptiveStartOptions(SEL)}<div class="setup-setting setup-setting--toggles"><label class="check"><input type="checkbox" ${SEL.cpu?'checked':''} onchange="SEL.cpu=this.checked;render()"> Assistir CPU x CPU</label><label class="speed"><span>Velocidade inicial</span><select onchange="setSpeed(this.value)"><option value="1" ${SEL.speed==1?'selected':''}>1×</option><option value="2" ${SEL.speed==2?'selected':''}>2×</option><option value="4" ${SEL.speed==4?'selected':''}>4×</option></select></label></div><button class="go setup-start" type="button" onclick="start()">${SEL.cpu?'Iniciar CPU x CPU':'Começar duelo'}</button></section>
   </main>`;
 }

@@ -4,6 +4,10 @@ import {MOD,SUS} from '../data/shared/modes.js';
 import {S,log,val,fmt,defOf,velOf,reactionOf,kunaiMult,lastStandReact,fieldReflex,escList,cst,cooldownOf,chk,why,canPerceive,canSense,loseEye} from './rules.js';
 import {act,off} from './effects.js';
 import {elementsOf,compareElementalPower,isCompletelyImmune,nonImmuneElements} from './elements.js';
+import {aiLevelFor} from '../data/ai-levels.js';
+import {aiProfileFor} from './ai-techniques.js';
+import {recordAdaptiveMatch} from './ai-adaptive.js';
+
 // Passiva Visão Analítica: técnica já vista causa menos dano
 function analytic(d,t){const v=CH[d.key].analyticSight;if(!v||!t.id)return 1;d.seen=d.seen||{};const known=!!d.seen[t.id];d.seen[t.id]=1;if(known)log(0,`Visão Analítica: ${d.n} já viu ${t.n} e reduz o dano em ${Math.round(v*100)}%.`);return known?1-v:1}
 // Passiva Fluxo da Ilusão: genjutsu bem-sucedido devolve CK
@@ -58,7 +62,7 @@ export function attack(f,o,t){const G=S.G;G.lastTech=t;G.lastFrom=f;for(const k 
  const consumedSide=t.eyeSide||(t.consumesEye==='nextAvailable'?(f.eyes.left?'left':f.eyes.right?'right':null):null);if(t.consumesEye&&consumedSide&&loseEye(f,consumedSide,!!(t.mangPower||t.mg)))log(0,`${f.n} perde os poderes do olho ${consumedSide} durante o restante desta luta.`);
  log(0,`${f.n} usa ${t.n}!${t.chatDesc||t.desc?' — '+(t.chatDesc||t.desc):''}`);
  const end=()=>{S.render();if(supplementary){if(!f.h)S.schedule(()=>{if(!chk()&&S.continueTurn)S.continueTurn()},700);return}S.schedule(()=>{if(!chk())S.endTurn()},700)};
- if(t.t=='disc'){const d=1+Math.floor(Math.random()*8);log(0,`Discurso: rolou ${d} (precisa ≤6).`);if(d<=6){G.over=1;G.msg=`${f.n} convenceu ${o.n} e vence por W.O.!`;log(1,G.msg);S.render();return}return end()}
+ if(t.t=='disc'){const d=1+Math.floor(Math.random()*8);log(0,`Discurso: rolou ${d} (precisa ≤6).`);if(d<=6){G.over=1;G.winnerSlot=G.P.indexOf(f);G.msg=`${f.n} convenceu ${o.n} e vence por W.O.!`;log(1,G.msg);recordAdaptiveMatch(G,S.SEL);S.render();return}return end()}
  const at=Math.round((val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&f.on.kunai?t.kunaiBonus:0))*kunaiMult(f,t)),opts=escOpts(f,o,t);let clonesResolved=false;
  if(!t.genjutsu&&(t.maxTargets||1)>1&&o.cloneCount){const intercepted=Math.min(o.cloneCount,t.maxTargets);o.cloneCount-=intercepted;clonesResolved=true;log(0,`${o.n}: ${intercepted} Clone${intercepted>1?'s':''} das Sombras recebem alvos próprios da técnica e desaparecem. Restam ${o.cloneCount}.`);if(intercepted>=t.maxTargets){log(0,`${t.n} atingiu somente clones.`);return end()}}
  if(t.genjutsu&&t.maxTargets&&o.cloneCount){const intercepted=Math.min(o.cloneCount,t.maxTargets);o.cloneCount-=intercepted;clonesResolved=true;log(0,`${o.n}: ${intercepted} Clone${intercepted>1?'s':''} das Sombras ${intercepted>1?'recebem':'recebe'} o Genjutsu e desaparecem. Restam ${o.cloneCount}.`);if(intercepted>=t.maxTargets){log(0,`${t.n} foi interceptada pelos clones.`);return end()}}
@@ -83,7 +87,7 @@ export function attack(f,o,t){const G=S.G;G.lastTech=t;G.lastFrom=f;for(const k 
   if(bypass){damageDealt=Math.round(power*surpriseMult*seenMult);defender.cur.hp-=damageDealt;hitLanded=true;log(0,`${defender.n} sofre ${fmt(damageDealt)} de dano direto no HP${t.directHp?' (ignora DEF corporal)':' (vulnerável pelo Genjutsu)'}${surpriseMult>1?' — Irmão do Gênio: +25% após defesa':''}.`)}
   else if(t.passDef&&!external){damageDealt=Math.round(power*surpriseMult*seenMult);defender.cur.hp-=damageDealt;hitLanded=true;log(0,`${defender.n} sofre ${fmt(damageDealt)} de dano; a técnica passa pela DEF corporal.`)}
   else if(power>d){damageDealt=Math.round(power*surpriseMult*seenMult);defender.cur.hp-=damageDealt;hitLanded=true;log(0,`${defender.n} sofre ${fmt(damageDealt)} de dano (ATK ${fmt(power)} > DEF ${fmt(d)})${surpriseMult>1?' — Irmão do Gênio: +25% após defesa':''}.`)}
-  else log(0,`Sem dano: ATK ${fmt(power)} não supera a DEF ${fmt(d)}.`)
+  else log(0,`Sem dano: ATK ${fmt(power)} não supera DEF ${fmt(d)}.`);
   if(hitLanded&&CH[f.key].prideOfProdigy&&f.prideTriggeredTurn!==f.turns){f.prideTriggeredTurn=f.turns;if(Math.random()<.2){const bonus=Math.floor(damageDealt*.25);defender.cur.hp-=bonus;log(0,`Orgulho do Prodígio: Sasuke converte seu acerto em ${fmt(bonus)} de dano adicional ao HP (25% do dano mitigado).`)}}
   if(t.controlledTurns&&(hitLanded||!at)&&defender.cur.hp>0){defender.controlled=Math.max(defender.controlled,t.controlledTurns);defender.immobilizedThisTurn=true;defender.controlDamage=t.controlDamage||0;log(0,`${defender.n} fica incapacitado por ${t.controlledTurns} turnos; só poderá usar técnicas instantâneas ou sem selos se a ficha permitir.`)}
  };
@@ -99,5 +103,18 @@ export function attack(f,o,t){const G=S.G;G.lastTech=t;G.lastFrom=f;for(const k 
   end()};
  if(!opts.length)return res(null);
  if(o.h){G.pend={opts,cb:res,at,t};S.render()}else res(aiEsc(o,opts,at,t))}
-export function aiEsc(o,opts,at,t={}){const loopDefense=opts.find(x=>x.againstIzanami);if(loopDefense)return loopDefense;const genjutsu=opts.filter(x=>x.kind=='genjutsu-escape'||x.kind=='genjutsu-kai'||x.kind=='genjutsu-kai-exact');if(genjutsu.length)return genjutsu.slice().sort((a,b)=>(a.cost||0)-(b.cost||0))[0];const dmg=estimateDamage(o,at,t);if(!dmg)return null;const d=o.diff,r=Math.random();if(d==0&&r>.3)return null;if(d==1&&r>.7)return null;if(d==2&&dmg<o.mx.hp*.03&&opts.every(x=>x.cost>0))return null;return opts.filter(x=>['escape','defense','guard','block','yata-activate','yata','mega-roar-block'].includes(x.kind)).slice().sort((a,b)=>(a.cost||0)-(b.cost||0))[0]||null}
 
+export function aiEsc(o,opts,at,t={}){
+ const level=aiLevelFor(o),profile=aiProfileFor(o);
+ const succeeds=()=>Math.random()<=level.escapeQuality*level.reactionQuality;
+ const loopDefense=opts.find(x=>x.againstIzanami);if(loopDefense)return succeeds()?loopDefense:null;
+ const genjutsu=opts.filter(x=>x.kind=='genjutsu-escape'||x.kind=='genjutsu-kai'||x.kind=='genjutsu-kai-exact');
+ if(genjutsu.length){if(!succeeds())return null;return genjutsu.slice().sort((a,b)=>(a.cost||0)-(b.cost||0))[0]}
+ const dmg=estimateDamage(o,at,t);if(!dmg||!succeeds())return null;
+ const resourcesLow=o.cur.ck<o.mx.ck*.25||o.cur.ag<o.mx.ag*.25;
+ if(dmg<o.mx.hp*.03&&resourcesLow&&(profile.sensibilidadeARecursos||0)>0.75&&opts.every(x=>(x.cost||0)>0))return null;
+ const choices=opts.filter(x=>['escape','defense','guard','block','yata-activate','yata','mega-roar-block'].includes(x.kind));
+ const costOf=x=>(x.cost||x.tech?.ck||0)/Math.max(1,o.cur.ck)+(x.ag||x.tech?.ag||0)/Math.max(1,o.cur.ag)+(x.tech?.hp||0)/Math.max(1,o.cur.hp);
+ choices.sort((a,b)=>costOf(a)-costOf(b));
+ return choices[0]||null
+}

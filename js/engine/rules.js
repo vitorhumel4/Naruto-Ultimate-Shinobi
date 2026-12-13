@@ -3,10 +3,12 @@ import {CH} from '../data/characters.js';
 import {MOD,SUS} from '../data/shared/modes.js';
 import {FLAG} from '../data/shared/flags.js';
 import {elementsOf} from './elements.js';
+import {DIFF} from '../data/ai-levels.js';
+import {readAdaptiveState,recordAdaptiveMatch} from './ai-adaptive.js';
+export {DIFF};
 export const fmt=n=>n>=9e8?'Ilimitado':Math.round(n).toLocaleString('pt-BR'),pick=a=>a[Math.floor(Math.random()*a.length)];
 export const val=(x,f)=>typeof x=='function'?x(f):x;
-export const DIFF=['Fácil','Médio','Difícil'];
-export const S={G:null,SEL:{me:'naruto',ai:'sasuke',d:1,cpu:false,speed:1,banTechnique:''},render(){},endTurn(){},schedule(){}};
+export const S={G:null,SEL:{me:'naruto',ai:'sasuke',d:1,adaptiveStart:readAdaptiveState().level,adaptiveStartChanged:false,cpu:false,speed:1,banTechnique:''},render(){},endTurn(){},schedule(){}};
 export const opp=f=>S.G.P[0]===f?S.G.P[1]:S.G.P[0],cur=()=>S.G.P[S.G.order[S.G.i]];
 export const log=(t,m)=>{S.G.log.push([t,m])};
 export const mk=(k,h,d)=>{const ch=CH[k],st=ch.st;return{key:k,n:ch.n,h,diff:d,mx:{...st},cur:{hp:st.hp,ck:st.ck,ag:st.ag},on:{},cd:{},use:{},sus:0,turns:0,koto:0,kmark:0,kn:0,atk:0,genjutsuUsed:0,cloneCount:0,cloneDef:ch.shadowCloneDef??1000,cloneLimit:ch.shadowCloneLimit??2,cloneChoice:1,controlled:0,controlDamage:0,izanamiTrapped:false,izanamiLosses:0,izanamiSkip:false,speed:st.speed||1,baseReaction:st.reaction??1,range:'short',position:'ground',hidden:false,eyes:{left:true,right:true},eyesClosed:false,eyesLost:0,eyeSacrificed:false,mangEyeLost:false,bannedTechniqueId:''}};
@@ -90,6 +92,6 @@ export function chk(){const G=S.G;if(G.over)return 1;
   if(f.cur.hp<=0&&f.key=='shisui'&&!f.eyeSacrificed){f.eyeSacrificed=true;loseEye(f,f.eyes.left?'left':'right',true);log(0,`Auto Sacrifício: ${f.n} remove automaticamente um olho do Mangekyō. No modo 1v1, não há aliado, reviver ou roubar/controlar o olho para simular.`)}
   if(f.cur.hp<=0&&CH[f.key].reanimado){const lt=G.lastTech,fin=lt&&G.lastFrom&&G.lastFrom!==f&&(lt.ilimitado||lt.seal||lt.maxTargets===Infinity);if(!fin){f.cur.hp=1;log(0,`Corpo Reanimado: ${f.n} se regenera; só selamento ou ataque ilimitado pode derrotá-lo.`)}}
   if(f.cur.hp<=0)r='morreu';else if(f.cur.ck<=0)r='desmaiou por exaustão de chakra';else if(f.cur.ag<=0)r='desmaiou por exaustão de agilidade';
-  if(r){G.over=1;G.msg=`${o.n} vence! ${f.n} ${r}.`;log(1,G.msg);S.render();return 1}
+  if(r){G.over=1;G.winnerSlot=G.P.indexOf(o);G.msg=`${o.n} vence! ${f.n} ${r}.`;log(1,G.msg);recordAdaptiveMatch(G,S.SEL);S.render();return 1}
   if(f.key=='sasuke'&&!f.hate&&f.cur.hp<=f.mx.hp*.3){f.hate=1;for(const k in f.cd)f.cd[k]=Math.max(0,f.cd[k]-1);log(0,'Maldição do Ódio: HP em 30%, recargas reduzidas em 1.')}}
  return 0}

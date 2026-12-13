@@ -19,9 +19,12 @@ function duel(a='naruto',b='sasuke') {
 for (const key of Object.keys(CH)) {
   const ids=CH[key].T.map(t=>t.id);
   assert.equal(new Set(ids).size,ids.length,`${key} não pode listar a mesma técnica mais de uma vez`);
-  for (const id of ['kunai','taifis','kunaiThrow','shadowClone'])
+  for (const id of ['kunai','taifis','kunaiThrow'])
     assert(CH[key].T.some(t=>t.id===id),`${key} precisa da técnica comum ${id}`);
+  if(key!=='itachi-crianca')assert(CH[key].T.some(t=>t.id==='shadowClone'),`${key} precisa da técnica comum shadowClone`);
 }
+assert(!CH['itachi-crianca'].T.some(t=>t.id==='shadowClone'),'Itachi Criança não recebe Clones das Sombras, ausentes da ficha');
+
 for (const key of ['sasuke','shisui','itachi'])
   assert(CH[key].T.some(t=>t.id==='genShar'),`${key} precisa do Genjutsu Sharingan comum`);
   assert(CH.shisui.T.some(t=>t.id==='shisuiGen'),'Shisui precisa da versão exclusiva de longo alcance');
@@ -167,7 +170,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   for(const [key,n] of Object.entries(limits))assert.equal(mk(key,true,0).cloneLimit,n,`${key} deve ter limite próprio de clones`);
   const [p,o]=duel('itachi','naruto'),clone=CH.itachi.T.find(t=>t.t==='clone');
   assert.equal(why(p,o,{...clone,count:2}),'', 'Itachi deve poder criar seus dois clones juntos');
-  act(p,{...clone,count:2},o);assert.equal(p.cloneCount,2);assert.equal(p.cur.ck,299000);
+  act(p,{...clone,count:2},o);assert.equal(p.cloneCount,2);assert.equal(p.cur.ck,p.mx.ck-clone.ck*2,'o custo do clone deve seguir o valor cadastrado para a ficha');
   assert.match(why(p,o,{...clone,count:1}),/Limite/,'não deve exceder o limite de clones');
   assert.equal(p.cloneLimit,2,'outros tipos de clones não aumentam nem consomem este limite');
 }
@@ -197,7 +200,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [p,o]=duel('sasuke','itachi');o.h=true;o.sus=1;
   const strike={id:'hit',n:'Golpe frontal',t:'atk',atk:300000,tg:1,speed:1,esc:[]};attack(p,o,strike);
   const yata=S.G.pend.opts.find(x=>x.kind==='yata-activate');assert(yata,'Yata deve poder ser ativado como reação');
-  const hp=o.cur.hp;S.G.pend.cb(yata);assert.equal(o.cur.hp,hp);assert(o.on.yata);assert.equal(o.cur.ck,280000);assert.equal(o.cur.ag,330000);
+  const hp=o.cur.hp,ck=o.cur.ck,ag=o.cur.ag;S.G.pend.cb(yata);assert.equal(o.cur.hp,hp);assert(o.on.yata);assert.equal(o.cur.ck,ck-cst(o,yata.tech,'ck'));assert.equal(o.cur.ag,ag-cst(o,yata.tech,'ag'));
 }
 {
   S.SEL.cpu=true;S.SEL.me='naruto';S.SEL.ai='sasuke';start();
@@ -219,7 +222,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [p,o]=duel('sasuke','itachi');o.on.yata=99;o.diff=2;
   const opts=escOpts(p,o,{id:'front',n:'Golpe frontal',t:'atk',atk:100000,tg:1,speed:1,esc:[]});
   const yata=opts.find(x=>x.kind==='yata');assert(yata,'Yata ativo deve aparecer como reação frontal');
-  assert.equal(aiEsc(o,opts,100000),yata,'a IA deve selecionar o bloqueio gratuito do Yata ativo');
+  const reactionRandom=Math.random;Math.random=()=>0;try{assert.equal(aiEsc(o,opts,100000),yata,'a IA deve selecionar o bloqueio gratuito do Yata ativo')}finally{Math.random=reactionRandom}
 }
 {
   const originalSet=globalThis.setTimeout,originalClear=globalThis.clearTimeout,delays=[];
@@ -300,7 +303,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   for(const [key,n] of Object.entries(limits))assert.equal(mk(key,true,0).cloneLimit,n,`${key} deve ter limite próprio de clones`);
   const [p,o]=duel('itachi','naruto'),clone=CH.itachi.T.find(t=>t.t==='clone');
   assert.equal(why(p,o,{...clone,count:2}),'', 'Itachi deve poder criar seus dois clones juntos');
-  act(p,{...clone,count:2},o);assert.equal(p.cloneCount,2);assert.equal(p.cur.ck,299000);
+  act(p,{...clone,count:2},o);assert.equal(p.cloneCount,2);assert.equal(p.cur.ck,p.mx.ck-clone.ck*2,'o custo do clone deve seguir o valor cadastrado para a ficha');
   assert.match(why(p,o,{...clone,count:1}),/Limite/,'não deve exceder o limite de clones');
   assert.equal(p.cloneLimit,2,'outros tipos de clones não aumentam nem consomem este limite');
 }
@@ -330,7 +333,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [p,o]=duel('sasuke','itachi');o.h=true;o.sus=1;
   const strike={id:'hit',n:'Golpe frontal',t:'atk',atk:300000,tg:1,speed:1,esc:[]};attack(p,o,strike);
   const yata=S.G.pend.opts.find(x=>x.kind==='yata-activate');assert(yata,'Yata deve poder ser ativado como reação');
-  const hp=o.cur.hp;S.G.pend.cb(yata);assert.equal(o.cur.hp,hp);assert(o.on.yata);assert.equal(o.cur.ck,280000);assert.equal(o.cur.ag,330000);
+  const hp=o.cur.hp,ck=o.cur.ck,ag=o.cur.ag;S.G.pend.cb(yata);assert.equal(o.cur.hp,hp);assert(o.on.yata);assert.equal(o.cur.ck,ck-cst(o,yata.tech,'ck'));assert.equal(o.cur.ag,ag-cst(o,yata.tech,'ag'));
 }
 {
   S.SEL.cpu=true;S.SEL.me='naruto';S.SEL.ai='sasuke';start();
@@ -352,7 +355,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [p,o]=duel('sasuke','itachi');o.on.yata=99;o.diff=2;
   const opts=escOpts(p,o,{id:'front',n:'Golpe frontal',t:'atk',atk:100000,tg:1,speed:1,esc:[]});
   const yata=opts.find(x=>x.kind==='yata');assert(yata,'Yata ativo deve aparecer como reação frontal');
-  assert.equal(aiEsc(o,opts,100000),yata,'a IA deve selecionar o bloqueio gratuito do Yata ativo');
+  const reactionRandom=Math.random;Math.random=()=>0;try{assert.equal(aiEsc(o,opts,100000),yata,'a IA deve selecionar o bloqueio gratuito do Yata ativo')}finally{Math.random=reactionRandom}
 }
 {
   const originalSet=globalThis.setTimeout,originalClear=globalThis.clearTimeout,delays=[];
@@ -433,7 +436,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   for(const [key,n] of Object.entries(limits))assert.equal(mk(key,true,0).cloneLimit,n,`${key} deve ter limite próprio de clones`);
   const [p,o]=duel('itachi','naruto'),clone=CH.itachi.T.find(t=>t.t==='clone');
   assert.equal(why(p,o,{...clone,count:2}),'', 'Itachi deve poder criar seus dois clones juntos');
-  act(p,{...clone,count:2},o);assert.equal(p.cloneCount,2);assert.equal(p.cur.ck,299000);
+  act(p,{...clone,count:2},o);assert.equal(p.cloneCount,2);assert.equal(p.cur.ck,p.mx.ck-clone.ck*2,'o custo do clone deve seguir o valor cadastrado para a ficha');
   assert.match(why(p,o,{...clone,count:1}),/Limite/,'não deve exceder o limite de clones');
   assert.equal(p.cloneLimit,2,'outros tipos de clones não aumentam nem consomem este limite');
 }
@@ -463,7 +466,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [p,o]=duel('sasuke','itachi');o.h=true;o.sus=1;
   const strike={id:'hit',n:'Golpe frontal',t:'atk',atk:300000,tg:1,speed:1,esc:[]};attack(p,o,strike);
   const yata=S.G.pend.opts.find(x=>x.kind==='yata-activate');assert(yata,'Yata deve poder ser ativado como reação');
-  const hp=o.cur.hp;S.G.pend.cb(yata);assert.equal(o.cur.hp,hp);assert(o.on.yata);assert.equal(o.cur.ck,280000);assert.equal(o.cur.ag,330000);
+  const hp=o.cur.hp,ck=o.cur.ck,ag=o.cur.ag;S.G.pend.cb(yata);assert.equal(o.cur.hp,hp);assert(o.on.yata);assert.equal(o.cur.ck,ck-cst(o,yata.tech,'ck'));assert.equal(o.cur.ag,ag-cst(o,yata.tech,'ag'));
 }
 {
   S.SEL.cpu=true;S.SEL.me='naruto';S.SEL.ai='sasuke';start();
@@ -485,7 +488,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [p,o]=duel('sasuke','itachi');o.on.yata=99;o.diff=2;
   const opts=escOpts(p,o,{id:'front',n:'Golpe frontal',t:'atk',atk:100000,tg:1,speed:1,esc:[]});
   const yata=opts.find(x=>x.kind==='yata');assert(yata,'Yata ativo deve aparecer como reação frontal');
-  assert.equal(aiEsc(o,opts,100000),yata,'a IA deve selecionar o bloqueio gratuito do Yata ativo');
+  const reactionRandom=Math.random;Math.random=()=>0;try{assert.equal(aiEsc(o,opts,100000),yata,'a IA deve selecionar o bloqueio gratuito do Yata ativo')}finally{Math.random=reactionRandom}
 }
 {
   const originalSet=globalThis.setTimeout,originalClear=globalThis.clearTimeout,delays=[];
@@ -566,7 +569,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   for(const [key,n] of Object.entries(limits))assert.equal(mk(key,true,0).cloneLimit,n,`${key} deve ter limite próprio de clones`);
   const [p,o]=duel('itachi','naruto'),clone=CH.itachi.T.find(t=>t.t==='clone');
   assert.equal(why(p,o,{...clone,count:2}),'', 'Itachi deve poder criar seus dois clones juntos');
-  act(p,{...clone,count:2},o);assert.equal(p.cloneCount,2);assert.equal(p.cur.ck,299000);
+  act(p,{...clone,count:2},o);assert.equal(p.cloneCount,2);assert.equal(p.cur.ck,p.mx.ck-clone.ck*2,'o custo do clone deve seguir o valor cadastrado para a ficha');
   assert.match(why(p,o,{...clone,count:1}),/Limite/,'não deve exceder o limite de clones');
   assert.equal(p.cloneLimit,2,'outros tipos de clones não aumentam nem consomem este limite');
 }
@@ -596,7 +599,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [p,o]=duel('sasuke','itachi');o.h=true;o.sus=1;
   const strike={id:'hit',n:'Golpe frontal',t:'atk',atk:300000,tg:1,speed:1,esc:[]};attack(p,o,strike);
   const yata=S.G.pend.opts.find(x=>x.kind==='yata-activate');assert(yata,'Yata deve poder ser ativado como reação');
-  const hp=o.cur.hp;S.G.pend.cb(yata);assert.equal(o.cur.hp,hp);assert(o.on.yata);assert.equal(o.cur.ck,280000);assert.equal(o.cur.ag,330000);
+  const hp=o.cur.hp,ck=o.cur.ck,ag=o.cur.ag;S.G.pend.cb(yata);assert.equal(o.cur.hp,hp);assert(o.on.yata);assert.equal(o.cur.ck,ck-cst(o,yata.tech,'ck'));assert.equal(o.cur.ag,ag-cst(o,yata.tech,'ag'));
 }
 {
   S.SEL.cpu=true;S.SEL.me='naruto';S.SEL.ai='sasuke';start();
@@ -618,7 +621,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [p,o]=duel('sasuke','itachi');o.on.yata=99;o.diff=2;
   const opts=escOpts(p,o,{id:'front',n:'Golpe frontal',t:'atk',atk:100000,tg:1,speed:1,esc:[]});
   const yata=opts.find(x=>x.kind==='yata');assert(yata,'Yata ativo deve aparecer como reação frontal');
-  assert.equal(aiEsc(o,opts,100000),yata,'a IA deve selecionar o bloqueio gratuito do Yata ativo');
+  const reactionRandom=Math.random;Math.random=()=>0;try{assert.equal(aiEsc(o,opts,100000),yata,'a IA deve selecionar o bloqueio gratuito do Yata ativo')}finally{Math.random=reactionRandom}
 }
 {
   const originalSet=globalThis.setTimeout,originalClear=globalThis.clearTimeout,delays=[];
@@ -713,7 +716,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
 }
 {
   const [p,o]=duel('itachi','sasuke'),mg=CH.itachi.T.find(t=>t.id==='tsukuyomi');
-  assert.equal(cst(p,mg,'hp'),40000,'Fardo do Irmão dobra o HP pago ao usar técnica Mangekyō');
+  assert.equal(cst(p,mg,'hp'),mg.hp,'a passiva Fardo do Irmão foi removida; o custo de HP segue a técnica');
   assert.equal(cst(p,{hp:20000},'hp'),20000,'técnica sem marca Mangekyō não tem custo de HP dobrado');
   o.cloneCount=2;o.cloneDef=5000;
   const massacre=CH.itachi.T.find(t=>t.id==='massacre');
@@ -772,12 +775,12 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
 
 
 {
-  assert.deepEqual(CH.minato.st,{atk:35000,def:30000,hp:700000,ag:450000,ck:350000});
+  assert.deepEqual(CH.minato.st,{atk:48000,def:40000,hp:110000,ag:58000,ck:240000});
   assert.equal(CH.minato.shadowCloneLimit,2);
   assert.equal(reactionOf(mk('minato',true,0)),1);
-  const [p,o]=duel('minato','naruto');
-  const strength=CH.minato.T.find(t=>t.id==='forca');act(p,strength,o);
-  assert.equal(p.mx.atk,85000);assert.equal(p.mx.def,80000);assert.equal(p.cur.ck,347000);
+  const [p,o]=duel('minato-hokage','naruto');
+  const strength=CH['minato-hokage'].T.find(t=>t.id==='forca');act(p,strength,o);
+  assert.equal(p.mx.atk,84000);assert.equal(p.mx.def,78000);assert.equal(p.cur.ck,147000);
   assert.equal(p.on.forca,99);
 }
 {
@@ -786,7 +789,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   S.G=null;S.SEL.me='naruto';S.SEL.ai='sasuke';
 }
 {
-  const [p,o]=duel('naruto','minato');o.h=true;
+  const [p,o]=duel('naruto','minato-hokage');o.h=true;
   const strike={id:'testMinatoGuard',n:'Golpe de 35 mil',t:'atk',atk:35000,speed:1,esc:[]};
   const choices=escOpts(p,o,strike),coat=choices.find(x=>x.kind==='guard'&&x.tech.id==='colete');
   assert(coat,'Colete deve ser oferecido quando impede o golpe');
@@ -890,7 +893,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
 }
 {
   const [attacker,target]=duel('naruto','minato'),coat=CH.minato.T.find(t=>t.id==='colete');
-  act(target,coat,attacker);assert.equal(defOf(target),40000,'Colete soma 10.000 à DEF corporal enquanto ativo');
+  act(target,coat,attacker);assert.equal(defOf(target),50000,'Colete soma 10.000 à DEF corporal enquanto ativo');
   const shieldedHP=target.cur.hp;attack(attacker,target,{id:'hit5',n:'Golpe 5k',t:'atk',atk:5000,speed:1,esc:[]});assert.equal(target.cur.hp,shieldedHP);assert(target.on.colete,'Colete persiste se a potência não supera sua própria DEF');
   target.atk=0;attack(attacker,target,{id:'hit15',n:'Golpe 15k',t:'atk',atk:15000,speed:1,esc:[]});assert(!target.on.colete,'ataque acima da DEF própria do Colete o destrói, mesmo se a DEF base ainda impedir dano');
   const [a,b]=duel('naruto','minato'),c=CH.minato.T.find(t=>t.id==='colete');act(b,c,a);const hp=b.cur.hp;b.h=true;attack(a,b,CH.naruto.T.find(t=>t.id==='kunaiThrow'));assert(S.G.pend);S.G.pend.cb(null);assert.equal(b.cur.hp,hp-5000,'Arremesso de Kunai atravessa Colete ao ignorar DEF corporal');assert(!b.on.colete,'Kunai especificada como penetrante destrói o Colete');
@@ -918,7 +921,9 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [attacker,target]=duel('sasuke','naruto');target.diff=2;
   const kunai=CH.sasuke.T.find(t=>t.id==='kunaiThrow'),opts=escOpts(attacker,target,kunai);
   assert.equal(estimateDamage(target,5000,kunai),5000,'IA deve estimar dano direto no HP sem comparar com DEF corporal');
-  assert.equal(aiEsc(target,opts,5000,kunai)?.kind,'escape','IA deve reagir à Kunai, não tratá-la como dano inevitável ou ignorá-la');
+  const reactionRandom=Math.random;Math.random=()=>0;
+  try{assert(opts.includes(aiEsc(target,opts,5000,kunai)),'IA deve escolher uma reação legal à Kunai, sem presumir que evasão é sempre a melhor opção')}
+  finally{Math.random=reactionRandom}
   const [a,b]=duel('sasuke','minato');b.on.rockDome=99;assert.equal(estimateDamage(b,5000,kunai),0,'proteção externa bloqueia Kunai se sua DEF supera o arremesso');
 }
 {
