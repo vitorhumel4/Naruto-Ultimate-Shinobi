@@ -131,6 +131,7 @@ body:has(#app.app--battle) {
 .stage-fighter__art { position: relative; display: block; width: clamp(82px, 15vw, 190px); height: 100%; flex: 0 1 auto; min-height: 0; aspect-ratio: 3 / 4; filter: drop-shadow(0 8px 9px rgb(0 0 0 / 44%)); }
 .stage-fighter__sprite, .stage-fighter__fallback, .stage-clone { position: absolute; inset: 0; width: 100%; height: 100%; }
 .stage-fighter__sprite { z-index: 2; object-fit: contain; object-position: center bottom; }
+.stage-fighter--right .stage-fighter__sprite { transform: scaleX(-1); }
 .stage-fighter__fallback { z-index: 1; display: grid; place-items: center; opacity: .16; color: #ffd78e; font: 500 clamp(32px, 8vh, 76px) var(--font-title, Impact, sans-serif); text-shadow: 0 2px 12px #000; }
 .stage-clone { z-index: 1; object-fit: contain; object-position: center bottom; opacity: .33; filter: hue-rotate(16deg) drop-shadow(0 0 7px rgb(115 205 255 / 75%)); }
 .stage-clone[style*="0"] { transform: translate(-30%, -2%) scale(.86); }
@@ -145,12 +146,59 @@ body:has(#app.app--battle) {
 .stage-turn-tag { color: #ffcf82; font-size: 8px; }
 .arena-versus { align-self: center; padding: 6px 7px; border: 1px solid rgb(244 204 141 / 34%); border-radius: 50%; background: rgb(13 20 29 / 49%); color: #ffdfaa; font-size: 10px; font-weight: 950; box-shadow: 0 0 18px rgb(255 211 132 / 20%); }
 .battle-arena__groundline { position: absolute; z-index: 4; right: 10px; bottom: 5px; left: 10px; color: rgb(233 239 245 / 72%); font-size: 8px; font-weight: 850; letter-spacing: 1px; text-align: center; text-shadow: 0 2px 5px #000; }
+.stage-fighter__art { transition: filter .28s ease; }
 .stage-fighter.is-acting .stage-fighter__art { animation: fighter-presence 2.2s ease-in-out infinite; }
 .stage-fighter.is-acting .stage-fighter__label { border-color: var(--battle-gold); }
 .stage-fighter.aura-mode .stage-fighter__art { filter: drop-shadow(0 0 12px rgb(255 194 97 / 61%)); }
 .stage-fighter.aura-susanoo .stage-fighter__art { filter: drop-shadow(0 0 15px rgb(171 108 255 / 70%)); }
 .stage-fighter.aura-genjutsu .stage-fighter__art { filter: drop-shadow(0 0 14px rgb(230 88 134 / 63%)); }
 @keyframes fighter-presence { 50% { transform: translateY(-3px); } }
+.battle-screen.is-entering .fighter-hud { animation: hud-reveal .45s ease-out both; }
+.battle-screen.is-entering .fighter-hud--right { animation-delay: .08s; }
+.battle-screen.is-entering .stage-fighter--left { animation: fighter-enter-left .62s cubic-bezier(.2,.8,.25,1) both; }
+.battle-screen.is-entering .stage-fighter--right { animation: fighter-enter-right .62s cubic-bezier(.2,.8,.25,1) both; }
+.stage-fighter.vfx-actor.vfx--attack.stage-fighter--left .stage-fighter__art,
+.stage-fighter.vfx-actor.vfx--damage.stage-fighter--left .stage-fighter__art,
+.stage-fighter.vfx-actor.vfx--blocked.stage-fighter--left .stage-fighter__art { animation: strike-left .42s cubic-bezier(.2,.75,.25,1) both; }
+.stage-fighter.vfx-actor.vfx--attack.stage-fighter--right .stage-fighter__art,
+.stage-fighter.vfx-actor.vfx--damage.stage-fighter--right .stage-fighter__art,
+.stage-fighter.vfx-actor.vfx--blocked.stage-fighter--right .stage-fighter__art { animation: strike-right .42s cubic-bezier(.2,.75,.25,1) both; }
+.stage-fighter.vfx-target.vfx--damage .stage-fighter__art { animation: hit-shake .42s ease-out both; }
+.stage-fighter.vfx-target.vfx--blocked .stage-fighter__art { animation: guard-pulse .38s ease-out both; }
+.stage-fighter.vfx-actor.vfx--evade .stage-fighter__art { animation: dodge-step .42s ease-out both; }
+.stage-fighter.vfx-actor.vfx--transform .stage-fighter__art { animation: transform-pulse .72s ease-out both; }
+.stage-fighter.vfx-actor.vfx--susanoo .stage-fighter__art { animation: susanoo-rise .88s cubic-bezier(.17,.67,.25,1) both; }
+.stage-fighter.vfx-actor.vfx--genjutsu .stage-fighter__art,
+.stage-fighter.vfx-actor.vfx--genjutsu-impact .stage-fighter__art { animation: genjutsu-cast .65s ease-in-out both; }
+.stage-fighter.vfx-target.vfx--genjutsu-impact .stage-fighter__art { animation: genjutsu-hit .82s ease-in-out both; }
+.stage-fighter.vfx-target.vfx--impact .stage-fighter__art { animation: impact-pulse .48s ease-out both; }
+.stage-fighter.vfx-target.vfx--clone-break .stage-fighter__art { animation: clone-break .48s ease-out both; }
+.stage-fighter.vfx-actor.vfx--susanoo::before { position: absolute; z-index: 1; inset: 6% 4% 0; border: 2px solid rgb(185 132 255 / 80%); border-radius: 48% 48% 35% 35%; background: radial-gradient(ellipse at center, rgb(171 108 255 / 36%), transparent 69%); box-shadow: 0 0 28px rgb(171 108 255 / 72%), inset 0 0 18px rgb(171 108 255 / 34%); content: ""; animation: susanoo-aura .88s ease-out both; }
+.battle-arena__callout { position: absolute; z-index: 6; top: 42%; left: 50%; pointer-events: none; animation: callout-rise 1.05s cubic-bezier(.2,.7,.3,1) both; }
+.battle-arena__callout span { display: block; max-width: min(70vw, 320px); overflow: hidden; padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--vfx-color, #ffd58d) 70%, transparent); border-radius: 999px; background: rgb(7 13 23 / 82%); box-shadow: 0 0 20px color-mix(in srgb, var(--vfx-color, #ffd58d) 30%, transparent); color: var(--vfx-color, #ffe0a8); font-size: clamp(9px, 1.15vw, 14px); font-weight: 950; letter-spacing: 1px; text-overflow: ellipsis; text-shadow: 0 1px 4px #000; text-transform: uppercase; white-space: nowrap; }
+.battle-arena__callout--damage { --vfx-color: #ff7779; }
+.battle-arena__callout--blocked { --vfx-color: #8de0d3; }
+.battle-arena__callout--evade { --vfx-color: #8bd7ff; }
+.battle-arena__callout--genjutsu, .battle-arena__callout--genjutsu-impact { --vfx-color: #e59af6; }
+.battle-arena__callout--transform { --vfx-color: #ffd06f; }
+.battle-arena__callout--susanoo { --vfx-color: #c5a0ff; }
+.battle-arena__callout--clone-break { --vfx-color: #9fe8ff; }
+@keyframes hud-reveal { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fighter-enter-left { from { opacity: 0; transform: translateX(-22px) translateY(8px) scale(.93); } to { opacity: 1; transform: translate(0) scale(1); } }
+@keyframes fighter-enter-right { from { opacity: 0; transform: translateX(22px) translateY(8px) scale(.93); } to { opacity: 1; transform: translate(0) scale(1); } }
+@keyframes strike-left { 35% { transform: translateX(18%) scale(1.05); } 100% { transform: translateX(0) scale(1); } }
+@keyframes strike-right { 35% { transform: translateX(-18%) scale(1.05); } 100% { transform: translateX(0) scale(1); } }
+@keyframes hit-shake { 20%, 60% { transform: translateX(-5px); filter: brightness(1.8) drop-shadow(0 0 13px rgb(255 93 93 / 70%)); } 40%, 80% { transform: translateX(5px); } 100% { transform: translateX(0); filter: none; } }
+@keyframes guard-pulse { 40% { transform: scale(1.06); filter: brightness(1.45) drop-shadow(0 0 14px rgb(107 231 220 / 75%)); } 100% { transform: scale(1); } }
+@keyframes dodge-step { 35% { transform: translateX(13%) rotate(2deg); opacity: .58; } 100% { transform: translateX(0); opacity: 1; } }
+@keyframes transform-pulse { 35% { transform: scale(1.07); filter: brightness(1.55) drop-shadow(0 0 21px rgb(255 203 92 / 85%)); } 100% { transform: scale(1); } }
+@keyframes susanoo-rise { 40% { transform: translateY(-7px) scale(1.08); filter: brightness(1.25) drop-shadow(0 0 22px rgb(171 108 255 / 82%)); } 100% { transform: translateY(0) scale(1); } }
+@keyframes genjutsu-cast { 35% { transform: scale(1.04); filter: hue-rotate(28deg) drop-shadow(0 0 18px rgb(235 92 165 / 80%)); } 100% { transform: scale(1); } }
+@keyframes genjutsu-hit { 25% { transform: skewX(4deg) scale(.96); filter: hue-rotate(75deg) blur(1px); } 55% { transform: skewX(-4deg) scale(1.02); filter: hue-rotate(150deg) drop-shadow(0 0 16px rgb(229 102 191 / 75%)); } 100% { transform: none; filter: none; } }
+@keyframes impact-pulse { 35% { transform: scale(.94); filter: brightness(1.6) drop-shadow(0 0 13px rgb(255 180 101 / 66%)); } 100% { transform: scale(1); } }
+@keyframes clone-break { 35% { transform: scale(.92); opacity: .55; filter: brightness(1.45) drop-shadow(0 0 14px rgb(126 213 255 / 70%)); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes susanoo-aura { from { opacity: 0; transform: scale(.7); } 38% { opacity: 1; transform: scale(1.08); } to { opacity: .65; transform: scale(1); } }
+@keyframes callout-rise { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.88); } 16%, 62% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -22px) scale(1.02); } }
 
 /* Painéis inferiores */
 .battle-panels { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.7fr) minmax(0, .82fr); gap: 7px; min-height: 0; }
@@ -339,6 +387,8 @@ body:has(#app.app--battle) {
   .action-dock__heading h2 { font-size: 14px; }
   .category-tabs { flex-wrap: wrap; overflow: visible; }
   .category-tab { min-width: calc(25% - 3px); flex: 1 0 calc(25% - 3px); min-height: 34px; font-size: 9px; }
+  .category-tab, .technique-choice, .footer-control, .speed-control { min-height: 42px; }
+  .technique-choice { padding-block: 8px; }
   .actions-content { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); min-height: 205px; }
   .action-browser__scroll, .action-preview { max-height: 250px; }
   .log-panel { min-height: 88px; max-height: 190px; }
@@ -362,6 +412,11 @@ body:has(#app.app--battle) {
   .category-tab { min-width: calc(33.333% - 3px); flex-basis: calc(33.333% - 3px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .stage-fighter.is-acting .stage-fighter__art { animation: none; }
+  .stage-fighter.is-acting .stage-fighter__art,
+  .battle-screen.is-entering .fighter-hud,
+  .battle-screen.is-entering .stage-fighter,
+  .stage-fighter[class*="vfx-"] .stage-fighter__art,
+  .stage-fighter.vfx-actor.vfx--susanoo::before,
+  .battle-arena__callout { animation: none; }
   .resource-bar > i { transition: none; }
 }

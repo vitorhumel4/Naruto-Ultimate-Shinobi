@@ -4,6 +4,8 @@ import {CH} from '../js/data/characters.js';
 import {BATTLE_ASSETS} from '../js/data/battle-assets.js';
 import {renderBattleScreen} from '../js/battle-screen.js';
 import {S, mk} from '../js/engine/rules.js';
+import {markVisualEvent} from '../js/engine/visual-events.js';
+import {createBattleSound} from '../js/ui/battle-audio.js';
 
 const ids = Object.keys(CH).sort();
 assert.deepEqual(Object.keys(BATTLE_ASSETS.characters).sort(), ids, 'cada ID real deve ter uma entrada de assets');
@@ -13,6 +15,22 @@ for (const asset of Object.values(BATTLE_ASSETS.characters)) {
   if (asset.portrait) assert(existsSync(asset.portrait), `retrato mapeado deve existir: ${asset.portrait}`);
   if (asset.portraitFallback) assert(existsSync(asset.portraitFallback), `retrato reserva deve existir: ${asset.portraitFallback}`);
   if (asset.sprite) assert(existsSync(asset.sprite), `sprite mapeado deve existir: ${asset.sprite}`);
+}
+for (const [key, path] of Object.entries({
+  naruto: 'imagens/sprites/naruto-full-sprite.png',
+  'naruto-waves': 'imagens/sprites/naruto-kid-sprites.png',
+  sasuke: 'imagens/sprites/sasuke-full-sprite.png',
+  'sasuke-academy': 'imagens/sprites/sasuke-academia-sprite.png',
+  itachi: 'imagens/sprites/itachi.png',
+  shisui: 'imagens/sprites/shisui.png',
+  minato: 'imagens/minato.png',
+  'minato-jonnin': 'imagens/minato-jonin.png',
+  'minato-hokage': 'imagens/minato-hokage.png',
+  'minato-guerra': 'imagens/minato-edo.png',
+  'minato-full': 'imagens/Minato-full.png',
+})) {
+  const field = key.startsWith('minato') ? 'portrait' : 'sprite';
+  assert.equal(BATTLE_ASSETS.characters[key][field], path, `${key} deve usar o asset local correto`);
 }
 
 const player = mk('minato', true, 1);
@@ -28,7 +46,8 @@ const G = S.G = {
 const view = options => renderBattleScreen({
   G, me: player, ai: opponent, current: options.current || player,
   activeTab: options.activeTab || 'armaments', selectedTechniqueId: options.selectedTechniqueId || null,
-  logExpanded: true,
+  logExpanded: true, visualEvent: options.visualEvent || null, intro: !!options.intro,
+  soundEnabled: options.soundEnabled ?? true,
 });
 
 const html = view({selectedTechniqueId: kunai.id});
@@ -40,6 +59,21 @@ assert.equal((html.match(/class="stage-clone"/g) || []).length, 2, 'a arena deve
 assert(html.includes('Empunhar Kunai') && html.includes('Prévia da técnica') && html.includes('Confirmar ação'), 'seleção deve mostrar prévia e confirmação');
 assert(html.includes('Rank') && html.includes('Custo'), 'a prévia deve informar rank e custo cadastrados');
 assert(html.includes('Minato empunha uma Kunai.') && html.includes('Itachi ativa o Sharingan.'), 'o log deve usar os eventos reais recebidos');
+const visualEvent = markVisualEvent(G, 'damage', player, opponent, kunai, 12345);
+const feedback = view({visualEvent, intro: true, soundEnabled: false});
+assert(feedback.includes('is-entering') && feedback.includes('vfx-actor vfx--damage') && feedback.includes('vfx-target vfx--damage'), 'a entrada e os lados do impacto devem receber classes visuais');
+assert(feedback.includes('battle-arena__callout--damage') && feedback.includes('HP'), 'o impacto deve mostrar feedback visual com dano');
+const blockedEvent = markVisualEvent(G, 'blocked', player, opponent, kunai);
+const blockedFeedback = view({visualEvent: blockedEvent});
+assert(blockedFeedback.includes('vfx-actor vfx--blocked') && blockedFeedback.includes('vfx-target vfx--blocked') && blockedFeedback.includes('>DEFESA</span>'), 'o bloqueio deve animar atacante e defensor e priorizar o rótulo de defesa');
+const evadeEvent = markVisualEvent(G, 'evade', opponent, player, kunai);
+const evadeFeedback = view({visualEvent: evadeEvent});
+assert(evadeFeedback.includes('vfx-actor vfx--evade') && evadeFeedback.includes('>ESQUIVA</span>'), 'a esquiva deve animar quem desviou e exibir o rótulo correto');
+assert(feedback.includes('aria-pressed="false"') && feedback.includes('Som desligado'), 'o controle de som deve expor estado acessível');
+const sound = createBattleSound();
+assert.equal(sound.enabled, true, 'som deve vir ativo se não houver preferência salva');
+assert.equal(sound.toggle(), false, 'botão deve conseguir silenciar o jogo');
+assert.equal(sound.toggle(), true, 'botão deve conseguir reativar o jogo');
 for (const label of ['Ativações', 'Armamentos', 'Modos', 'Invocações', 'Jutsus ofensivos', 'Jutsus defensivos', 'Jutsus suplementares'])
   assert(html.includes(label), `categoria deve estar presente: ${label}`);
 assert(html.includes('placeholder-shinobi.svg'), 'sprite nulo deve cair no placeholder local');
@@ -49,4 +83,4 @@ const skipped = view({activeTab: 'offensive'});
 assert(skipped.includes('perdeu este turno no loop do Izanami'), 'turno perdido por Izanami deve ser informado');
 assert(!skipped.includes('Encerrar turno'), 'não deve mostrar ação para encerrar turno já perdido');
 S.G = null;
-console.log('battle-screen-smoke: OK (18 IDs, assets locais, HUD, categorias, prévia, clones, estados, log e Izanami)');
+console.log('battle-screen-smoke: OK (assets, animações, feedback, som, HUD, categorias, clones, estados e Izanami)');

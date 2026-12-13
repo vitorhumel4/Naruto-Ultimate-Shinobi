@@ -9,6 +9,7 @@ import {DIFF, fmt, val, defOf, why, cst, upOf, reactionOf, velOf} from './engine
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[char]));
+const VISUAL_EVENT_LABELS = {attack: 'ATAQUE', genjutsu: 'GENJUTSU', 'genjutsu-impact': 'GENJUTSU ACERTOU', transform: 'TRANSFORMAÇÃO', susanoo: 'SUSANOO', damage: 'DANO', blocked: 'DEFESA', evade: 'ESQUIVA', impact: 'IMPACTO', 'clone-break': 'CLONES DISSIPADOS', activate: 'ATIVAÇÃO'};
 
 const resourceBar = (label, value, max, kind) => {
   const safeMax = Math.max(1, Number(max) || 1);
@@ -43,14 +44,17 @@ function auraFor(f) {
   return '';
 }
 
-function stageFighter(f, side, current, G) {
+function stageFighter(f, side, current, G, visualEvent = null) {
   const asset = BATTLE_ASSETS.characters[f.key];
   const sprite = asset?.sprite || BATTLE_ASSETS.placeholders.fighter;
   const count = Math.min(3, Math.max(0, f.cloneCount));
   const active = current === f && !G.over;
   const placeholder = !asset?.sprite;
+  const fighterIndex = G.P.indexOf(f);
+  const vfxRole = visualEvent?.actorIndex === fighterIndex ? 'actor' : visualEvent?.targetIndex === fighterIndex ? 'target' : '';
+  const vfxClass = vfxRole ? `vfx-${vfxRole} vfx--${esc(visualEvent.kind)}` : '';
   const clones = Array.from({length: count}, (_, index) => `<img class="stage-clone" style="--clone-index:${index}" src="${esc(sprite)}" alt="" aria-hidden="true">`).join('');
-  return `<div class="stage-fighter stage-fighter--${side} ${active ? 'is-acting' : ''} ${auraFor(f)}" data-character-key="${esc(f.key)}" aria-label="${esc(f.n)}${f.cloneCount ? `, ${f.cloneCount} Clones das Sombras` : ''}"><div class="stage-fighter__art">${clones}<img class="stage-fighter__sprite" src="${esc(sprite)}" alt="" aria-hidden="true" onerror="this.remove()"><span class="stage-fighter__fallback" aria-hidden="true">${esc(f.n.trim().charAt(0).toUpperCase())}</span></div><div class="stage-fighter__label"><span class="stage-turn-tag">${active ? f.h ? 'SUA VEZ' : G.cpuMode ? 'TURNO DA CPU' : 'CPU' : rightSide(side) ? 'P2' : 'P1'}</span><b>${esc(f.n)}</b><small>ATK ${esc(fmt(f.mx.atk))} · DEF ${esc(fmt(defOf(f)))}</small>${f.cloneCount ? `<em>Clones ×${f.cloneCount}</em>` : ''}${placeholder ? '<i>ARTE PROVISÓRIA</i>' : ''}</div></div>`;
+  return `<div class="stage-fighter stage-fighter--${side} ${active ? 'is-acting' : ''} ${auraFor(f)} ${vfxClass}" data-character-key="${esc(f.key)}" aria-label="${esc(f.n)}${f.cloneCount ? `, ${f.cloneCount} Clones das Sombras` : ''}"><div class="stage-fighter__art">${clones}<img class="stage-fighter__sprite" src="${esc(sprite)}" alt="" aria-hidden="true" onerror="this.remove()"><span class="stage-fighter__fallback" aria-hidden="true">${esc(f.n.trim().charAt(0).toUpperCase())}</span></div><div class="stage-fighter__label"><span class="stage-turn-tag">${active ? f.h ? 'SUA VEZ' : G.cpuMode ? 'TURNO DA CPU' : 'CPU' : rightSide(side) ? 'P2' : 'P1'}</span><b>${esc(f.n)}</b><small>ATK ${esc(fmt(f.mx.atk))} · DEF ${esc(fmt(defOf(f)))}</small>${f.cloneCount ? `<em>Clones ×${f.cloneCount}</em>` : ''}${placeholder ? '<i>ARTE PROVISÓRIA</i>' : ''}</div></div>`;
 }
 
 function rightSide(side) { return side === 'right'; }
@@ -168,20 +172,21 @@ function logPanel(G, expanded) {
   return `<aside class="combat-panel log-panel"><header class="combat-panel__heading"><div><span class="panel-eyebrow">REGISTRO DA LUTA</span><h2>Log do turno</h2></div><span class="log-count">${G.log.length} eventos</span></header><div id="log" class="log-entries ${expanded ? '' : 'is-collapsed'}" role="log" aria-live="polite">${entries || '<p class="log-empty">A luta ainda não começou.</p>'}</div></aside>`;
 }
 
-function footer(G, current, me, selectedTechniqueId, logExpanded) {
+function footer(G, current, me, selectedTechniqueId, logExpanded, soundEnabled) {
   const controls = [];
   if (G.cpuMode && !G.over) {
     controls.push(`<button type="button" class="footer-control" onclick="togglePause()">${G.paused ? 'Retomar' : 'Pausar'}</button>`);
     controls.push(`<label class="speed-control"><span>Velocidade</span><select onchange="setSpeed(this.value)"><option value="1" ${G.speed === 1 ? 'selected' : ''}>1×</option><option value="2" ${G.speed === 2 ? 'selected' : ''}>2×</option><option value="4" ${G.speed === 4 ? 'selected' : ''}>4×</option></select></label>`);
   }
   if (!G.over && current === me && me.h && !G.pend && !me.izanamiSkip) controls.push('<button type="button" class="footer-control footer-control--end" onclick="pass()">Encerrar turno</button>');
+  controls.push(`<button type="button" class="footer-control footer-control--sound" aria-pressed="${soundEnabled}" onclick="toggleSound()">Som ${soundEnabled ? 'ligado' : 'desligado'}</button>`);
   controls.push(`<button type="button" class="footer-control footer-control--log" aria-expanded="${logExpanded}" onclick="toggleBattleLog()">${logExpanded ? 'Recolher log' : 'Expandir log'}</button>`);
   if (G.over) controls.push('<button type="button" class="footer-control footer-control--end" onclick="newDuel()">Novo duelo</button>');
   const status = G.over ? G.msg : G.paused ? 'Partida pausada' : current.h ? 'Sua vez: escolha uma técnica e confirme' : G.cpuMode ? `Vez da CPU · ${current.n}` : `Aguarde · ${current.n}`;
   return `<footer class="battle-footer"><p class="battle-footer__status">${esc(status)}</p><div class="battle-footer__controls">${controls.join('')}</div></footer>`;
 }
 
-export function renderBattleScreen({G, me, ai, current, activeTab, selectedTechniqueId, logExpanded}) {
+export function renderBattleScreen({G, me, ai, current, activeTab, selectedTechniqueId, logExpanded, visualEvent = null, intro = false, soundEnabled = true}) {
   G.ui = [];
   const turnText = G.over ? 'COMBATE ENCERRADO' : G.paused ? 'PARTIDA PAUSADA' : current.h ? 'SUA VEZ' : G.cpuMode ? 'TURNO DA CPU' : 'VEZ DO OPONENTE';
   const canAct = !G.over && !G.paused && current === me && me.h && !G.pend && !me.izanamiSkip;
@@ -192,5 +197,7 @@ export function renderBattleScreen({G, me, ai, current, activeTab, selectedTechn
   const missingStageAssets = !BATTLE_ASSETS.characters[me.key]?.sprite || !BATTLE_ASSETS.characters[ai.key]?.sprite;
   const groundline = missingStageAssets ? '<div class="battle-arena__groundline"><span>SPRITES ESPECÍFICOS PENDENTES · PLACEHOLDER GENÉRICO EM USO</span></div>' : '';
   const arena = BATTLE_ASSETS.backgrounds.default;
-  return `<main class="battle-screen ${G.over ? 'is-over' : ''} ${G.paused ? 'is-paused' : ''}"><header class="battle-header">${fighterHud(me, 'left', current, G)}<section class="round-display" aria-label="Estado do combate"><span class="round-display__brand"><i aria-hidden="true">忍</i>DUELO SHINOBI</span><span class="panel-eyebrow">RODADA</span><h1>${G.round}</h1><span class="round-display__mode">DUELO 1 × 1</span><span class="turn-badge ${current === me && me.h ? 'turn-badge--player' : ''}"><i></i>${turnText}</span></section>${fighterHud(ai, 'right', current, G)}</header><p class="orientation-hint">Para uma visão mais ampla, gire o dispositivo. Os painéis também continuam disponíveis nesta orientação.</p><section class="battle-arena" aria-label="Campo de batalha"><img class="battle-arena__background" src="${esc(arena)}" alt="" fetchpriority="high" onerror="this.remove()"><div class="battle-arena__veil"></div><div class="battle-arena__topline"><span>ARENA PROVISÓRIA</span><span>${G.over ? 'RESULTADO' : G.paused ? 'PAUSADO' : esc(lastLog)}</span></div><div class="battle-arena__fighters">${stageFighter(me, 'left', current, G)}<span class="arena-versus" aria-hidden="true">VS</span>${stageFighter(ai, 'right', current, G)}</div>${groundline}</section><section class="battle-panels"><aside class="combat-panel status-panel"><header class="combat-panel__heading"><div><span class="panel-eyebrow">INFORMAÇÕES DA LUTA</span><h2>Estados e passivas</h2></div><span class="panel-side-label">2 COMBATENTES</span></header><div class="status-panel__content">${fighterStatus(me, 'left')}${fighterStatus(ai, 'right')}</div></aside><section class="action-panel-wrap">${action || inactiveMessage || result}</section>${logPanel(G, logExpanded)}</section>${footer(G, current, me, selectedTechniqueId, logExpanded)}</main>`;
+  const eventLabel = visualEvent ? visualEvent.kind === 'damage' && visualEvent.amount ? `−${fmt(visualEvent.amount)} HP` : ['blocked', 'evade', 'clone-break'].includes(visualEvent.kind) ? VISUAL_EVENT_LABELS[visualEvent.kind] : visualEvent.label || VISUAL_EVENT_LABELS[visualEvent.kind] || 'AÇÃO' : '';
+  const callout = visualEvent ? `<div class="battle-arena__callout battle-arena__callout--${esc(visualEvent.kind)}" aria-hidden="true"><span>${esc(eventLabel)}</span></div>` : '';
+  return `<main class="battle-screen ${G.over ? 'is-over' : ''} ${G.paused ? 'is-paused' : ''} ${intro ? 'is-entering' : ''}"><header class="battle-header">${fighterHud(me, 'left', current, G)}<section class="round-display" aria-label="Estado do combate"><span class="round-display__brand"><i aria-hidden="true">忍</i>DUELO SHINOBI</span><span class="panel-eyebrow">RODADA</span><h1>${G.round}</h1><span class="round-display__mode">DUELO 1 × 1</span><span class="turn-badge ${current === me && me.h ? 'turn-badge--player' : ''}"><i></i>${turnText}</span></section>${fighterHud(ai, 'right', current, G)}</header><p class="orientation-hint">Para uma visão mais ampla, gire o dispositivo. Os painéis também continuam disponíveis nesta orientação.</p><section class="battle-arena" aria-label="Campo de batalha"><img class="battle-arena__background" src="${esc(arena)}" alt="" fetchpriority="high" onerror="this.remove()"><div class="battle-arena__veil"></div><div class="battle-arena__topline"><span>ARENA PROVISÓRIA</span><span>${G.over ? 'RESULTADO' : G.paused ? 'PAUSADO' : esc(lastLog)}</span></div><div class="battle-arena__fighters">${stageFighter(me, 'left', current, G, visualEvent)}<span class="arena-versus" aria-hidden="true">VS</span>${stageFighter(ai, 'right', current, G, visualEvent)}</div>${callout}${groundline}</section><section class="battle-panels"><aside class="combat-panel status-panel"><header class="combat-panel__heading"><div><span class="panel-eyebrow">INFORMAÇÕES DA LUTA</span><h2>Estados e passivas</h2></div><span class="panel-side-label">2 COMBATENTES</span></header><div class="status-panel__content">${fighterStatus(me, 'left')}${fighterStatus(ai, 'right')}</div></aside><section class="action-panel-wrap">${action || inactiveMessage || result}</section>${logPanel(G, logExpanded)}</section>${footer(G, current, me, selectedTechniqueId, logExpanded, soundEnabled)}</main>`;
 }

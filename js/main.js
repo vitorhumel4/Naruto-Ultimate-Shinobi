@@ -9,8 +9,12 @@ import {endTurn} from './engine/battle.js';
 import {log} from './engine/rules.js';
 import {selectionScreen} from './selection-screen.js';
 import {renderBattleScreen} from './battle-screen.js';
+import {createBattleSound} from './ui/battle-audio.js';
 const $=s=>document.querySelector(s);
 let selectedTechniqueId=null,selectedActionTab='offensive',logExpanded=true,renderedTurnKey='';
+const battleSound=createBattleSound();
+function startGame(){battleSound.unlock();start()}
+function toggleSound(){battleSound.toggle();render()}
 function go(i){const G=S.G,t=G.ui[i],f=G.P[0],o=G.P[1];if(!f.h||!t||G.pend||G.over||cur()!==f||why(f,o,t))return;
  if(t.ambush){const choices=CH[f.key].T.filter(q=>q.id==='taifis'||q.t==='atk'&&!q.genjutsu&&!q.ambush&&!why(f,o,q));if(!choices.length)return;const names=choices.map((q,n)=>`${n+1}. ${q.n}`).join('\n'),raw=window.prompt(`Escolha o golpe executado no Ataque Inesperado:\n${names}`, '1');if(raw===null)return;const selected=choices[Number(raw)-1];if(!selected){window.alert('Escolha inválida.');return}const clone=f.cloneCount>0&&window.confirm('Consumir 1 Clone das Sombras como executor?');attack(f,o,{...t,atk:selected.atk??f.mx.atk,fis:selected.fis,ck:(t.ck||0)+(selected.ck||0),ag:(t.ag||0)+(selected.ag||0),hp:selected.hp,needsKunai:selected.needsKunai,kunaiBonus:selected.kunaiBonus,followupId:selected.id,consumeClone:clone}) ;return}
  if(t.genjutsuBoostMax){const raw=window.prompt(`CK para fortalecer ${t.n} (mínimo ${fmt(t.ck)}, máximo ${fmt(t.genjutsuBoostMax)}):`,String(t.ck));if(raw===null)return;const power=Number(raw.replace(/[.,\s]/g,''));if(!Number.isFinite(power)||power<t.ck||power>t.genjutsuBoostMax||power>=f.cur.ck){window.alert(`Informe um valor entre ${fmt(t.ck)} e ${fmt(Math.min(t.genjutsuBoostMax,f.cur.ck-1))} CK.`);return}attack(f,o,{...t,ck:power});return}
@@ -36,9 +40,10 @@ function render(){const G=S.G,SEL=S.SEL,app=$('#app');
  app.classList.remove('app--setup');app.classList.add('app--battle');
  const me=G.P[0],ai=G.P[1],current=cur(),turnKey=`${G.round}:${G.i}:${current.key}:${current.turns}`;
  if(turnKey!==renderedTurnKey){selectedTechniqueId=null;renderedTurnKey=turnKey}
- let h=renderBattleScreen({G,me,ai,current,activeTab:selectedActionTab,selectedTechniqueId,logExpanded});
+ const visualEvent=G.visualEvent&&G.visualEvent.id!==G.visualEventRenderedId?G.visualEvent:null;if(visualEvent)G.visualEventRenderedId=visualEvent.id;const intro=!G.visualIntroPlayed;G.visualIntroPlayed=true;
+ let h=renderBattleScreen({G,me,ai,current,activeTab:selectedActionTab,selectedTechniqueId,logExpanded,visualEvent,intro,soundEnabled:battleSound.enabled});
  if(G.pend){const p=G.pend;h+=`<div class="ov"><div class="reaction-sheet"><span class="sheet-grip" aria-hidden="true"></span><b>${ai.n} usa ${p.t.n}!</b><p>${p.t.izanami?'Izanami: clones podem interceptar; Susanoo Corpo Completo pode defendê-lo. Não exige contato visual e não pode ser dissipado.':p.t.specificGenjutsuEscapes?'Genjutsu visual: escolha apenas um escape previsto na ficha; cada alvo resolve o próprio escape.':p.t.genjutsu?(p.t.visual?'Técnica visual de Genjutsu; não há reação comum após o lançamento.':'Genjutsu não visual; escolha uma defesa disponível.'):p.t.directHp?'A técnica causa '+fmt(p.at)+' de dano direto no HP; ignora a DEF corporal, mas não defesas externas.':'ATK '+fmt(p.at)+' contra sua DEF '+fmt(defOf(me))+'. Como reagir?'}</p>${p.opts.map((o,i)=>`<button onclick="esc(${i})"><b>${o.n}</b><small>${o.kind=='defense'?('Ativação: '+['ck','ag','hp'].filter(k=>o.tech[k]).map(k=>k.toUpperCase()+' '+fmt(o.tech[k])).join(' · ')+(upOf(o.tech)?' · Por turno: '+['ck','hp','ag'].filter(k=>upOf(o.tech)[k]).map(k=>k.toUpperCase()+' '+fmt(upOf(o.tech)[k])).join(' · '):'')):o.kind=='yata-activate'?'Custa CK '+fmt(o.tech.ck)+' + AG '+fmt(o.tech.ag):o.kind=='block'?'Custa AG '+fmt(o.ag):o.kind=='guard'?'Custo '+['ck','ag','hp'].filter(k=>o.tech[k]).map(k=>k.toUpperCase()+' '+fmt(cst(me,o.tech,k))).join(' · '):o.cost?'Custo total '+fmt(o.cost):o.ag?'Custa AG '+fmt(o.ag):'Sem custo'}${o.desc?` · ${o.desc}`:''}</small></button>`).join('')}<button class="go" onclick="esc(-1)">Receber o golpe</button></div></div>`}
- app.innerHTML=h;const l=$('#log');if(l&&logExpanded)l.scrollTop=l.scrollHeight
+ app.innerHTML=h;if(visualEvent)battleSound.play(visualEvent.kind);const l=$('#log');if(l&&logExpanded)l.scrollTop=l.scrollHeight
 }
 S.render=render;
-Object.assign(window,{SEL:S.SEL,render,start,go,esc,pass,setClones,togglePause,setSpeed,toggleEyes,setPicker,chooseCharacter,newDuel(){S.G=null;render()}});render();
+Object.assign(window,{SEL:S.SEL,render,start:startGame,go,esc,pass,setClones,togglePause,setSpeed,toggleEyes,setPicker,chooseCharacter,toggleSound,newDuel(){S.G=null;render()}});render();
