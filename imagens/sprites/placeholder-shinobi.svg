@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 560" role="img" aria-label="Silhueta provisória de um shinobi genérico">
+  <defs>
+    <linearGradient id="body" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#26374a"/><stop offset=".48" stop-color="#101b2b"/><stop offset="1" stop-color="#080e19"/></linearGradient>
+    <linearGradient id="edge" x1="0" x2="1"><stop stop-color="#54c8ee" stop-opacity=".8"/><stop offset="1" stop-color="#ffc078" stop-opacity=".38"/></linearGradient>
+    <radialGradient id="aura"><stop stop-color="#4b95b5" stop-opacity=".27"/><stop offset="1" stop-color="#4b95b5" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="185" cy="292" rx="151" ry="248" fill="url(#aura)"/>
+  <g fill="url(#body)" stroke="url(#edge)" stroke-width="4" stroke-linejoin="round">
+    <path d="M160 98c-29-11-43-37-37-61 5-19 28-29 52-24 23 4 45 22 41 48-3 19-20 32-36 38z"/>
+    <path d="m137 89 13 21-8 27 30 21 32-29-7-25 11-27-22 12-13-19-18 24z"/>
+    <path d="M128 131c-38 12-62 43-71 91l-20 91 50 18 36-70 9 94h111l8-106 47 62 40-30-64-105c-14-23-36-38-66-45l-34 24z"/>
+    <path d="m112 290-22 99-48 91 39 22 68-82 34-105z"/>
+    <path d="m242 294 20 92 70 67-30 31-92-51-35-121z"/>
+    <path d="m130 344-2 101-46 87h62l43-68 22-120z"/>
+    <path d="m231 344 10 99 62 89h-67l-60-81-8-105z"/>
+    <path d="m61 196-37 61 26 16 42-43m209-30 41 48-23 22-50-29"/>
+    <path d="m46 481-20 32 66 15 14-26m191-2 18 28 56-9-22-32"/>
+  </g>
+  <path d="M137 143c17 13 43 15 63 1m-73 31 43 13 55-16m-93 108 89 8m-82 25 84 4" fill="none" stroke="#86a6b6" stroke-opacity=".48" stroke-width="5" stroke-linecap="round"/>
+  <path d="m152 109 18 14 23-17m-59 100 21-22m80 11-22-14" fill="none" stroke="#f0b774" stroke-opacity=".56" stroke-width="5" stroke-linecap="round"/>
+</svg>

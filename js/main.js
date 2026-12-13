@@ -1,17 +1,16 @@
 // Interface e ponto de entrada
 import {CH} from './data/characters.js';
-import {MOD,SUS} from './data/shared/modes.js';
-import {FLAG} from './data/shared/flags.js';
-import {S,DIFF,fmt,val,cur,defOf,why,cst,pick,upOf,reactionOf,velOf} from './engine/rules.js';
+import {S,fmt,cur,defOf,why,cst,upOf} from './engine/rules.js';
 import {start,schedule,aiTurn,setBattleSpeed,remainingDelay} from './engine/battle.js';
 import {act} from './engine/effects.js';
 import {attack} from './engine/combat.js';
 import {chk} from './engine/rules.js';
 import {endTurn} from './engine/battle.js';
 import {log} from './engine/rules.js';
-import {portrait} from './data/portraits.js';
 import {selectionScreen} from './selection-screen.js';
+import {renderBattleScreen} from './battle-screen.js';
 const $=s=>document.querySelector(s);
+let selectedTechniqueId=null,selectedActionTab='offensive',logExpanded=true,renderedTurnKey='';
 function go(i){const G=S.G,t=G.ui[i],f=G.P[0],o=G.P[1];if(!f.h||!t||G.pend||G.over||cur()!==f||why(f,o,t))return;
  if(t.ambush){const choices=CH[f.key].T.filter(q=>q.id==='taifis'||q.t==='atk'&&!q.genjutsu&&!q.ambush&&!why(f,o,q));if(!choices.length)return;const names=choices.map((q,n)=>`${n+1}. ${q.n}`).join('\n'),raw=window.prompt(`Escolha o golpe executado no Ataque Inesperado:\n${names}`, '1');if(raw===null)return;const selected=choices[Number(raw)-1];if(!selected){window.alert('Escolha inválida.');return}const clone=f.cloneCount>0&&window.confirm('Consumir 1 Clone das Sombras como executor?');attack(f,o,{...t,atk:selected.atk??f.mx.atk,fis:selected.fis,ck:(t.ck||0)+(selected.ck||0),ag:(t.ag||0)+(selected.ag||0),hp:selected.hp,needsKunai:selected.needsKunai,kunaiBonus:selected.kunaiBonus,followupId:selected.id,consumeClone:clone}) ;return}
  if(t.genjutsuBoostMax){const raw=window.prompt(`CK para fortalecer ${t.n} (mínimo ${fmt(t.ck)}, máximo ${fmt(t.genjutsuBoostMax)}):`,String(t.ck));if(raw===null)return;const power=Number(raw.replace(/[.,\s]/g,''));if(!Number.isFinite(power)||power<t.ck||power>t.genjutsuBoostMax||power>=f.cur.ck){window.alert(`Informe um valor entre ${fmt(t.ck)} e ${fmt(Math.min(t.genjutsuBoostMax,f.cur.ck-1))} CK.`);return}attack(f,o,{...t,ck:power});return}
@@ -22,49 +21,24 @@ function setClones(n){if(S.G){S.G.cloneChoice=+n;render()}}
 function togglePause(){const G=S.G;if(!G||G.over)return;if(!G.paused){if(G.timer&&G.pendingFn){G.remainingMs=remainingDelay(G);clearTimeout(G.timer);G.timer=0}G.paused=true}else{G.paused=false;if(G.pendingFn){const ms=G.remainingMs??0;G.remainingMs=null;schedule(G.pendingFn,ms)}else if(!cur().h)schedule(()=>aiTurn(cur(),G.P.find(x=>x!==cur())),0)}render()}
 function setSpeed(n){const G=S.G;if(G)setBattleSpeed(+n);S.SEL.speed=+n;render()}
 function toggleEyes(){const G=S.G,f=cur();if(!G||G.over||G.pend||!f.h||f!==G.P[0]||f.eyesLost>=2)return;f.eyesClosed=!f.eyesClosed;if(!f.eyesClosed&&f.on.hearing){delete f.on.hearing;log(0,`${f.n} reabre os olhos; Sensoriamento Auditivo Instintivo desativado.`)}else log(0,`${f.n} ${f.eyesClosed?'fecha':'abre'} os olhos.`);render()}
-const bar=(l,v,m,c)=>`<div class=br><span>${l} ${fmt(Math.max(0,v))} / ${fmt(m)}</span><i style="width:${Math.max(0,v/m*100)}%;background:var(--${c})"></i></div>`;
-function card(f){
- const active=cur()===f&&!S.G.over,ch=Object.keys(f.on).map(k=>MOD[k]?MOD[k].n:FLAG[k]?FLAG[k].n:CH[f.key].T.find(t=>t.id==k)?.n||k);
- if(f.sus)ch.push('Susanoo '+SUS[f.sus].n);if(f.cloneCount)ch.push('Clones das Sombras ×'+f.cloneCount);if(f.izanamiTrapped)ch.push(`Loop do Izanami · ${f.izanamiLosses||0}/7 turnos perdidos`);if(f.eyesClosed)ch.push('Olhos fechados');
- const maintained=[];for(const id in f.on){const u=MOD[id]?MOD[id].up:FLAG[id]&&FLAG[id].up;if(u){const cost=['ck','hp','ag'].filter(k=>u[k]).map(k=>k.toUpperCase()+' −'+fmt(u[k])).join(' / ');if(cost)maintained.push(`${MOD[id]?MOD[id].n:FLAG[id].n}: ${cost}/turno`)}}
- if(f.sus){const u=SUS[f.sus].up,cost=['ck','hp','ag'].filter(k=>u[k]).map(k=>k.toUpperCase()+' −'+fmt(u[k])).join(' / ');if(cost)maintained.push('Susanoo: '+cost+'/turno')}
- return `<article class="combatant-card combatant-card--${f.h?'player':'enemy'} ${active?'is-active':''}"><div class="fighter-heading"><span class="fighter-avatar" aria-hidden="true">${portrait(f.key,f.n)}</span><div class="fighter-title"><span class="eyebrow">${f.h?'SEU PERSONAGEM':'OPONENTE'}</span><h2>${f.n}</h2></div><span class="fighter-side ${f.h?'fighter-side--player':''}">${f.h?'JOGADOR':'CPU '+DIFF[f.diff]}</span></div>${bar('HP',f.cur.hp,f.mx.hp,'hp')}${bar('CK',f.cur.ck,f.mx.ck,'ck')}${bar('AG',f.cur.ag,f.mx.ag,'ag')}<div class="chips"><u>ATK ${fmt(f.mx.atk)}</u><u>DEF ${fmt(defOf(f))}</u><u>Vel. ${velOf(f)}</u><u>Reação ${reactionOf(f)}</u>${ch.map(x=>`<u>${x}</u>`).join('')}<u>Clones ${f.cloneCount}/${f.cloneLimit}</u></div>${maintained.length?`<small class="maintenance">Gasto por turno: ${maintained.join(' · ')}</small>`:''}<details class="passives"><summary>Ver passivas de ${f.n}</summary><ul>${(CH[f.key].passives||['Nenhuma passiva especial cadastrada.']).map(x=>`<li>${x}</li>`).join('')}</ul></details></article>`
-}
-function btn(t,i,f,o){const w=why(f,o,t),c=[];for(const[k,l]of[['ck','CK'],['ag','AG'],['hp','HP']])if(t[k])c.push(l+' '+fmt(cst(f,t,k)));const a=t.atk?'ATK '+fmt(val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&f.on.kunai?t.kunaiBonus:0)):'';const u=upOf(t),up=u?['ck','hp','ag'].filter(k=>u[k]).map(k=>k.toUpperCase()+' '+fmt(u[k])+'/turno').join(' · '):'';
- return`<div class=tech><button ${w?'disabled':''} onclick="go(${i})"><b>${(t.grp||(t.t=='flag'&&(t.ocular||t.sensorLevel))||(t.persistentDefense&&f.on[t.id]))&&f.on[t.id]?'Desativar ':''}${t.n}</b><small>Rank ${t.rk}${a?' · '+a:''}${c.length?' · Custo '+c.join(' · '):''}${up?' · Manutenção '+up:''}${t.persistentDefense?' · Defesa persistente':''}${t.t=='atk'&&({'S':1,'SS':2,'SSS':3}[t.rk])?' · Recarga '+(t.cd??({'S':1,'SS':2,'SSS':3}[t.rk]))+' turno(s)':''}${w?' · '+w:''}</small></button>${t.desc||t.longDesc?`<details><summary>Ver detalhes da técnica</summary><p>${t.longDesc||t.desc}</p></details>`:''}</div>`}
+function selectActionTab(id){selectedActionTab=id;selectedTechniqueId=null;render()}
+function selectTechnique(i){const t=S.G?.ui?.[i];if(!t)return;selectedTechniqueId=t.id;render()}
+function confirmTechnique(){const G=S.G;if(!G||!selectedTechniqueId)return;const i=G.ui.findIndex(t=>t.id===selectedTechniqueId);if(i<0)return;const f=G.P[0],o=G.P[1],t=G.ui[i];if(!f.h||cur()!==f||why(f,o,t))return;selectedTechniqueId=null;go(i)}
+function toggleBattleLog(){logExpanded=!logExpanded;render()}
+Object.assign(window,{selectActionTab,selectTechnique,confirmTechnique,toggleBattleLog});
 function setPicker(side){if(side!=='me'&&side!=='ai')return;S.SEL.pick=side;render()}
 function chooseCharacter(key){if(!CH[key])return;const side=S.SEL.pick==='ai'?'ai':'me';S.SEL[side]=key;S.SEL[side+'Group']=key.startsWith('naruto')?'naruto':key.startsWith('sasuke')?'sasuke':key.startsWith('itachi')?'itachi':key.startsWith('minato')?'minato':key;S.SEL.banTechnique='';render()}
+
 function render(){const G=S.G,SEL=S.SEL,app=$('#app');
  if(!G){
-  app.classList.add('app--setup');app.innerHTML=selectionScreen(SEL);return
+  app.classList.remove('app--battle');app.classList.add('app--setup');selectedTechniqueId=null;renderedTurnKey='';app.innerHTML=selectionScreen(SEL);return
  }
- app.classList.remove('app--setup');
- const me=G.P[0],ai=G.P[1],current=cur();G.ui=[];
- const turnText=G.over?'Combate encerrado':G.paused?'Partida pausada':current===me?'Sua vez':`Turno de ${current.n}`;
- const lastLog=G.log.length?G.log[G.log.length-1][1]:'A luta ainda não começou.';
- let h=`<main class="battle-screen"><header class="battle-header"><div class="brandline"><span class="brand-icon" aria-hidden="true">忍</span><span class="brand-name">DUELO SHINOBI</span><span class="brand-context">1 VS 1</span></div><div class="turnline"><div><span class="round-label">COMBATE</span><h1>Rodada ${G.round}</h1></div><span class="turn-badge"><span class="turn-dot"></span>${turnText}</span></div></header>`;
- if(G.cpuMode&&!G.over)h+=`<div class="battle-tools"><button onclick="togglePause()">${G.paused?'Retomar':'Pausar'}</button><label class="speed"><span>Velocidade</span><select onchange="setSpeed(this.value)"><option value="1" ${G.speed==1?'selected':''}>1×</option><option value="2" ${G.speed==2?'selected':''}>2×</option><option value="4" ${G.speed==4?'selected':''}>4×</option></select></label></div>`;
- h+=`${card(ai)}<section class="battlefield" aria-label="Campo de batalha"><div class="battlefield__glow"></div><div class="battlefield__content"><span class="battle-tag">${G.over?'RESULTADO':G.paused?'PAUSADO':'BATALHA EM ANDAMENTO'}</span><div class="battlefield__versus"><span>${ai.n}</span><span>VS</span><span>${me.n}</span></div><span class="battlefield__caption">CAMPO DE BATALHA</span></div></section>${card(me)}<details class="battle-log-card"><summary><span class="log-heading"><span class="log-icon" aria-hidden="true">≡</span> Registro</span><span class="log-preview">${lastLog}</span><span class="log-chevron" aria-hidden="true">⌄</span></summary><div id="log" role="log" aria-live="polite">${G.log.slice(-40).map(l=>`<p class="${l[0]?'':'m'}">${l[1]}</p>`).join('')}</div></details>`;
- if(G.over)h+=`<section class="result-card"><span class="eyebrow">FIM DO COMBATE</span><div class="win">${G.msg}</div><button class="go" onclick="newDuel()">Novo duelo</button></section>`;
- else if(!G.paused&&current===me&&me.h&&!G.pend&&me.izanamiSkip)h+=`<p class="turn-message">${me.n} perdeu este turno no loop do Izanami.</p>`;
- else if(!G.paused&&current===me&&me.h&&!G.pend){
-  const T=CH[me.key].T,gen=T.filter(t=>t.genjutsu),imm=T.filter(t=>!t.genjutsu&&t.controlledTurns),guards=T.filter(t=>t.t=='guard'&&!t.persistentDefense),supp=new Set([...gen,...imm]),ac=T.filter(t=>!['atk','disc','react'].includes(t.t)&&!t.genjutsuKai&&!supp.has(t)&&(t.t!='guard'||t.persistentDefense)),at=T.filter(t=>t.t=='atk'||t.t=='disc'),clone=T.find(t=>t.t=='clone'),available=Math.max(1,Math.min(me.cloneLimit-me.cloneCount,Math.floor((me.cur.ck-1)/(clone?.ck||1))));
-  const renderList=list=>list.map(t=>{const shown=t.t=='clone'?{...t,count:G.cloneChoice||1}:t;G.ui.push(shown);return btn(shown,G.ui.length-1,me,ai)}).join('');
-  const group=(name,count,content,marker='',open=false)=>`<details class="action-group" ${open?'open':''}><summary><span class="group-label"><i class="group-marker ${marker}" aria-hidden="true"></i>${name}</span><span class="group-count">${count}<span class="group-chevron" aria-hidden="true">⌄</span></span></summary><div class="group-content">${content||'<p>Nenhuma opção disponível para este personagem.</p>'}</div></details>`;
-  let activations=clone?`<label class="clonecount">Clones das Sombras restantes: ${me.cloneLimit-me.cloneCount}<select onchange="setClones(this.value)">${Array.from({length:available},(_,i)=>i+1).map(n=>`<option value="${n}" ${G.cloneChoice==n?'selected':''}>${n} clone${n>1?'s':''} · ${fmt(n*clone.ck)} CK</option>`).join('')}</select></label>`:'';
-  if(me.eyesLost<2)activations+=`<button class="eye-toggle" onclick="toggleEyes()">${me.eyesClosed?'Abrir os olhos':'Fechar os olhos'}</button>`;
-  activations+=renderList(ac);
-  let actionMarkup=`<section class="action-dock"><div class="section-heading"><div><span class="eyebrow">TURNO DO JOGADOR</span><h2>Escolha uma ação</h2></div><span class="action-hint">Toque para expandir</span></div>`;
-  if(activations)actionMarkup+=group('Ativações e ferramentas',ac.length+(clone?1:0)+(me.eyesLost<2?1:0),activations,'',false);
-  if(guards.length)actionMarkup+=group('Defesas reativas',`${guards.length} disponíveis`,guards.map(t=>`<p><b>${t.n}</b> · DEF ${fmt(t.guardDef)} · ${t.desc}</p>`).join(''),'group-marker--defense');
-  if(gen.length)actionMarkup+=group('Genjutsu suplementar',`${gen.length} disponíveis`,renderList(gen),'group-marker--extra');
-  if(imm.length)actionMarkup+=group('Imobilizações suplementares',`${imm.length} disponíveis`,renderList(imm),'group-marker--extra');
-  actionMarkup+=group('Ataques',`${at.length} disponíveis`,renderList(at),'',true)+`<button class="end-turn" onclick="pass()">Encerrar turno</button></section>`;
-  h+=actionMarkup;
- }
- else if(!G.pend)h+=`<p class="ai-message">A IA está jogando…</p>`;
+ app.classList.remove('app--setup');app.classList.add('app--battle');
+ const me=G.P[0],ai=G.P[1],current=cur(),turnKey=`${G.round}:${G.i}:${current.key}:${current.turns}`;
+ if(turnKey!==renderedTurnKey){selectedTechniqueId=null;renderedTurnKey=turnKey}
+ let h=renderBattleScreen({G,me,ai,current,activeTab:selectedActionTab,selectedTechniqueId,logExpanded});
  if(G.pend){const p=G.pend;h+=`<div class="ov"><div class="reaction-sheet"><span class="sheet-grip" aria-hidden="true"></span><b>${ai.n} usa ${p.t.n}!</b><p>${p.t.izanami?'Izanami: clones podem interceptar; Susanoo Corpo Completo pode defendê-lo. Não exige contato visual e não pode ser dissipado.':p.t.specificGenjutsuEscapes?'Genjutsu visual: escolha apenas um escape previsto na ficha; cada alvo resolve o próprio escape.':p.t.genjutsu?(p.t.visual?'Técnica visual de Genjutsu; não há reação comum após o lançamento.':'Genjutsu não visual; escolha uma defesa disponível.'):p.t.directHp?'A técnica causa '+fmt(p.at)+' de dano direto no HP; ignora a DEF corporal, mas não defesas externas.':'ATK '+fmt(p.at)+' contra sua DEF '+fmt(defOf(me))+'. Como reagir?'}</p>${p.opts.map((o,i)=>`<button onclick="esc(${i})"><b>${o.n}</b><small>${o.kind=='defense'?('Ativação: '+['ck','ag','hp'].filter(k=>o.tech[k]).map(k=>k.toUpperCase()+' '+fmt(o.tech[k])).join(' · ')+(upOf(o.tech)?' · Por turno: '+['ck','hp','ag'].filter(k=>upOf(o.tech)[k]).map(k=>k.toUpperCase()+' '+fmt(upOf(o.tech)[k])).join(' · '):'')):o.kind=='yata-activate'?'Custa CK '+fmt(o.tech.ck)+' + AG '+fmt(o.tech.ag):o.kind=='block'?'Custa AG '+fmt(o.ag):o.kind=='guard'?'Custo '+['ck','ag','hp'].filter(k=>o.tech[k]).map(k=>k.toUpperCase()+' '+fmt(cst(me,o.tech,k))).join(' · '):o.cost?'Custo total '+fmt(o.cost):o.ag?'Custa AG '+fmt(o.ag):'Sem custo'}${o.desc?` · ${o.desc}`:''}</small></button>`).join('')}<button class="go" onclick="esc(-1)">Receber o golpe</button></div></div>`}
- h+=`</main>`;app.innerHTML=h;const l=$('#log');if(l)l.scrollTop=l.scrollHeight
+ app.innerHTML=h;const l=$('#log');if(l&&logExpanded)l.scrollTop=l.scrollHeight
 }
 S.render=render;
 Object.assign(window,{SEL:S.SEL,render,start,go,esc,pass,setClones,togglePause,setSpeed,toggleEyes,setPicker,chooseCharacter,newDuel(){S.G=null;render()}});render();
