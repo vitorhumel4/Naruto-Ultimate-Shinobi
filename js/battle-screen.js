@@ -4,7 +4,7 @@ import {MOD, SUS} from './data/shared/modes.js';
 import {FLAG} from './data/shared/flags.js';
 import {BATTLE_ASSETS, categoryIcon} from './data/battle-assets.js';
 import {portrait} from './data/portraits.js';
-import {DIFF, fmt, val, defOf, why, cst, upOf, reactionOf, velOf} from './engine/rules.js';
+import {DIFF, fmt, val, defOf, why, cst, upOf, reactionOf, velOf, usesKunai, kunaiMult} from './engine/rules.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -21,6 +21,14 @@ function currentStates(f) {
   const states = Object.keys(f.on).map(id => MOD[id]?.n || FLAG[id]?.n || CH[f.key].T.find(t => t.id === id)?.n || id);
   if (f.sus) states.push(`Susanoo ${SUS[f.sus]?.n || ''}`.trim());
   if (f.cloneCount) states.push(`Clones das Sombras ×${f.cloneCount}`);
+  if (f.hiraishinMarkedBy && Object.values(f.hiraishinMarkedBy).some(Boolean)) states.push('Marcado pelo Selo Hiraishin');
+  if (f.hiraishinFollowup) states.push('Segundo Passo · escolha um ataque neste turno');
+  if (f.hiraishinRangeAdvantage) states.push('Posicionado junto à marca Hiraishin');
+  if (f.key.startsWith('minato')) {
+    if (f.hiraishinTerrain > 0) states.push(`Terreno Hiraishin · ${f.hiraishinTerrain} kunai`);
+    states.push(`Kunais do Hiraishin no bolso · ${f.hiraishinPocket || 0}`);
+    states.push(`Hiraishin defensivo · ${Math.max(0, 6 - (f.hiraishinUses || 0))}/6 usos restantes`);
+  }
   if (f.controlled > 0) states.push(`Imobilizado · ${f.controlled} turno(s)`);
   if (f.izanamiTrapped) states.push(`Loop do Izanami · ${f.izanamiLosses || 0}/7`);
   if (f.eyesClosed) states.push('Olhos fechados');
@@ -109,12 +117,14 @@ function actionDetails(t, f) {
   for (const [key, label] of [['ck', 'CK'], ['ag', 'AG'], ['hp', 'HP']]) {
     if (t[key]) costs.push(`${label} ${fmt(cst(f, t, key))}`);
   }
-  const power = t.atk ? `ATK ${fmt(val(t.atk, f) + (t.fis ? f.mx.atk : 0) + (t.kunaiBonus && f.on.kunai ? t.kunaiBonus : 0))}` : '';
+  const rawPower = val(t.atk, f) + (t.fis ? f.mx.atk : 0) + (t.kunaiBonus && usesKunai(f, t) ? t.kunaiBonus : 0);
+  const power = (t.atk || t.fis || t.kunaiBonus) ? (t.hitKill ? `Hit kill · dano alternativo ${fmt(Math.round(rawPower * kunaiMult(f, t)))}` : `ATK ${fmt(Math.round(rawPower * kunaiMult(f, t)))}`) : '';
+  const hiraishinCount = t.hiraishinPrep ? `Preparar ${t.count || 1} kunai` : '';
   const upkeep = upOf(t);
   const maintenance = upkeep ? ['ck', 'hp', 'ag'].filter(key => upkeep[key]).map(key => `${key.toUpperCase()} ${fmt(upkeep[key])}/turno`).join(' · ') : '';
   const cooldownDefault = {S: 1, SS: 2, SSS: 3}[t.rk];
   const cooldown = t.t === 'atk' && cooldownDefault ? `Recarga ${t.cd ?? cooldownDefault} turno(s)` : '';
-  const stats = [`Rank ${t.rk}`, power, costs.length ? `Custo ${costs.join(' · ')}` : '', maintenance ? `Manutenção ${maintenance}` : '', t.persistentDefense ? 'Defesa persistente' : '', cooldown].filter(Boolean);
+  const stats = [`Rank ${t.rk}`, power, hiraishinCount, costs.length ? `Custo ${costs.join(' · ')}` : '', maintenance ? `Manutenção ${maintenance}` : '', t.persistentDefense ? 'Defesa persistente' : '', cooldown].filter(Boolean);
   return stats;
 }
 
@@ -125,9 +135,18 @@ function cloneChooser(G, f, clone) {
   return `<label class="clone-chooser">Clones das Sombras · limite ${f.cloneLimit - f.cloneCount}<select onchange="setClones(this.value)">${options}</select></label>`;
 }
 
+function hiraishinPrepChooser(G, f, prep) {
+  const available = f.hiraishinPocket || 0;
+  if (!prep || f.hiraishinTerrain > 0 || available <= 0) return '';
+  const selected = Math.min(available, Math.max(1, Math.floor(Number(G.hiraishinPrepChoice) || 1)));
+  const options = Array.from({length: available}, (_, index) => index + 1).map(count => `<option value="${count}" ${selected === count ? 'selected' : ''}>Preparar ${count} kunai</option>`).join('');
+  return `<label class="clone-chooser hiraishin-chooser">Kunais no bolso: ${available}<select aria-label="Quantidade de kunai Hiraishin para preparar" onchange="setHiraishinKunai(this.value)">${options}</select></label>`;
+}
+
 function buildActionPanel({G, me, ai, activeTab, selectedTechniqueId}) {
   const T = CH[me.key].T;
   const clone = T.find(t => t.t === 'clone');
+  const hiraishinPrep = T.find(t => t.hiraishinPrep);
   const eyeControl = me.eyesLost < 2 ? `<button type="button" class="eye-control" onclick="toggleEyes()">${me.eyesClosed ? 'Abrir os olhos' : 'Fechar os olhos'}</button>` : '';
   const actionable = T.filter(t => t.t !== 'react' && !t.genjutsuKai && (t.t !== 'guard' || t.persistentDefense));
   const groups = Object.fromEntries([...ACTION_CATEGORIES.map(category => [category.id, []]), ['other', []]]);
@@ -143,7 +162,7 @@ function buildActionPanel({G, me, ai, activeTab, selectedTechniqueId}) {
     return `<button type="button" class="category-tab category-tab--${category.id} ${activeTab === category.id ? 'is-selected' : ''} ${empty ? 'is-empty' : ''}" aria-pressed="${activeTab === category.id}" aria-disabled="${empty}" onclick="selectActionTab('${category.id}')">${categoryIcon(category.id)}<span>${esc(category.label)}</span><b>${count}</b></button>`;
   }).join('');
   const entries = items.map(original => {
-    const technique = original.t === 'clone' ? {...original, count: G.cloneChoice || 1} : original;
+    const technique = original.hiraishinPrep ? {...original, count: Math.min(me.hiraishinPocket || 0, Math.max(1, Math.floor(Number(G.hiraishinPrepChoice) || 1)))} : original.t === 'clone' ? {...original, count: G.cloneChoice || 1} : original;
     G.ui.push(technique);
     const index = G.ui.length - 1;
     const reason = why(me, ai, technique);
@@ -163,7 +182,7 @@ function buildActionPanel({G, me, ai, activeTab, selectedTechniqueId}) {
   else if (!items.length && currentCategory.id === 'defensive') intro = '<p class="category-empty">Não há defesas persistentes nesta fase. Defesas reativas elegíveis aparecem quando o adversário usa uma técnica.</p>';
   else if (!items.length) intro = '<p class="category-empty">Nenhuma técnica desta categoria está cadastrada para esta fase.</p>';
   const reactiveText = currentCategory.id === 'defensive' && reactionsOnly.length ? `<div class="reaction-only-note"><b>Defesas reativas</b><span>${reactionsOnly.map(t => esc(t.n)).join(' · ')}. As opções surgem conforme o golpe e os requisitos reais do motor.</span></div>` : '';
-  const activationControls = showActivationControls ? `${cloneChooser(G, me, clone)}${eyeControl}` : '';
+  const activationControls = showActivationControls ? `${cloneChooser(G, me, clone)}${hiraishinPrepChooser(G, me, hiraishinPrep)}${eyeControl}` : '';
   return `<section class="action-dock" aria-label="Ações do turno"><div class="action-dock__heading"><div><span class="panel-eyebrow">TURNO DO JOGADOR</span><h2>Escolha uma ação</h2></div><span class="action-dock__hint">Selecione, revise e confirme</span></div><nav class="category-tabs" aria-label="Categorias de técnicas">${tabs}</nav><div class="actions-content"><div class="action-browser"><div class="action-browser__scroll">${activationControls}${intro}${entries || (!intro ? '<p class="category-empty">Nenhuma técnica nesta categoria.</p>' : '')}${reactiveText}</div></div><aside class="action-preview">${preview}</aside></div></section>`;
 }
 
@@ -178,11 +197,11 @@ function footer(G, current, me, selectedTechniqueId, logExpanded, soundEnabled) 
     controls.push(`<button type="button" class="footer-control" onclick="togglePause()">${G.paused ? 'Retomar' : 'Pausar'}</button>`);
     controls.push(`<label class="speed-control"><span>Velocidade</span><select onchange="setSpeed(this.value)"><option value="1" ${G.speed === 1 ? 'selected' : ''}>1×</option><option value="2" ${G.speed === 2 ? 'selected' : ''}>2×</option><option value="4" ${G.speed === 4 ? 'selected' : ''}>4×</option></select></label>`);
   }
-  if (!G.over && current === me && me.h && !G.pend && !me.izanamiSkip) controls.push('<button type="button" class="footer-control footer-control--end" onclick="pass()">Encerrar turno</button>');
+  if (!G.over && current === me && me.h && !G.pend && !me.izanamiSkip && !me.hiraishinFollowup) controls.push('<button type="button" class="footer-control footer-control--end" onclick="pass()">Encerrar turno</button>');
   controls.push(`<button type="button" class="footer-control footer-control--sound" aria-pressed="${soundEnabled}" onclick="toggleSound()">Som ${soundEnabled ? 'ligado' : 'desligado'}</button>`);
   controls.push(`<button type="button" class="footer-control footer-control--log" aria-expanded="${logExpanded}" onclick="toggleBattleLog()">${logExpanded ? 'Recolher log' : 'Expandir log'}</button>`);
   if (G.over) controls.push('<button type="button" class="footer-control footer-control--end" onclick="newDuel()">Novo duelo</button>');
-  const status = G.over ? G.msg : G.paused ? 'Partida pausada' : current.h ? 'Sua vez: escolha uma técnica e confirme' : G.cpuMode ? `Vez da CPU · ${current.n}` : `Aguarde · ${current.n}`;
+  const status = G.over ? G.msg : G.paused ? 'Partida pausada' : current.h && current.hiraishinFollowup ? 'Segundo Passo em andamento: escolha um ataque para concluir' : current.h ? 'Sua vez: escolha uma técnica e confirme' : G.cpuMode ? `Vez da CPU · ${current.n}` : `Aguarde · ${current.n}`;
   return `<footer class="battle-footer"><p class="battle-footer__status">${esc(status)}</p><div class="battle-footer__controls">${controls.join('')}</div></footer>`;
 }
 

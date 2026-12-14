@@ -784,6 +784,115 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   assert.equal(p.on.forca,99);
 }
 {
+  const sensor=CH.minato.T.find(t=>t.id==='sensorMinato');assert(sensor,'Minato deve possuir a Técnica Sensorial');
+  assert.equal(sensor.rk,'A');assert.equal(sensor.ck,1000);assert.equal(sensor.sensorLevel,2);
+  for(const key of Object.keys(CH).filter(key=>key.startsWith('minato')))assert(CH[key].T.some(t=>t.id==='sensorMinato'),`${key} deve possuir a Técnica Sensorial`);
+  const [p,o]=duel('minato','naruto'),probe={id:'sensorMinatoProbe',n:'Ataque de teste',t:'atk',atk:1000,speed:1,esc:['ev']},ck=p.cur.ck;
+  o.hidden=true;assert.match(why(p,o,probe),/sensorial/,'sem sensor Minato não deve localizar um alvo oculto');
+  assert.equal(why(p,o,sensor),'','Técnica Sensorial deve poder ser ativada');act(p,sensor,o);
+  assert.equal(p.cur.ck,ck-1000,'ativação custa 1.000 CK');assert.equal(reactionOf(p),2,'sensor concede +1 nível de reação sobre a base 1');
+  assert(canSense(p,1,o),'sensor detecta o alvo oculto');assert.equal(why(p,o,probe),'','sensor permite localizar o alvo oculto para atacar');
+  p.on.shar=99;assert.equal(reactionOf(p),3,'sensor e Dōjutsu não somam os níveis de reação');
+  act(p,sensor,o);assert.equal(p.on.sensorMinato,undefined,'sensor pode ser desligado manualmente');assert(!canSense(p,1,o),'desligar o sensor encerra a detecção');assert.equal(reactionOf(p),3,'desligar o sensor não altera a reação do Dōjutsu ainda ativo');
+  delete p.on.shar;assert.equal(reactionOf(p),1,'ao desligar o sensor, a reação volta ao nível base');
+}
+{
+  const sensor=CH.sasuke.T.find(t=>t.id==='sensorSasuke');assert(sensor,'Sasuke Canônico deve possuir a Técnica Sensorial');
+  assert.equal(sensor.rk,'A');assert.equal(sensor.ck,1000);assert.equal(sensor.sensorLevel,2);
+  assert(!CH['sasuke-academy'].T.some(t=>t.id==='sensorSasuke'),'Sensorial não deve aparecer em Sasuke Academia');
+  const [p,o]=duel('sasuke','naruto'),probe={id:'sensorSasukeProbe',n:'Ataque de teste',t:'atk',atk:1000,speed:1,esc:['ev']},ck=p.cur.ck;
+  o.hidden=true;assert.match(why(p,o,probe),/sensorial/i,'sem sensor Sasuke não deve localizar um alvo oculto');
+  assert.equal(why(p,o,sensor),'','Técnica Sensorial de Sasuke deve poder ser ativada');act(p,sensor,o);
+  assert.equal(p.cur.ck,ck-1000,'ativação custa 1.000 CK');assert.equal(reactionOf(p),2,'sensor concede +1 nível de reação sobre a base 1');
+  assert(canSense(p,1,o),'sensor de Sasuke detecta o alvo oculto');assert.equal(why(p,o,probe),'','sensor permite localizar o alvo oculto para atacar');
+  p.on.shar=99;assert.equal(reactionOf(p),3,'Sensorial e Sharingan não somam os níveis de reação');
+  act(p,sensor,o);assert.equal(p.on.sensorSasuke,undefined,'sensor pode ser desligado manualmente');assert(!canSense(p,1,o),'desligar o sensor encerra a detecção');
+}
+{
+  const has=(key,id)=>CH[key].T.some(t=>t.id===id);
+  for(const key of ['minato-jonnin','minato-hokage','minato-guerra','minato','minato-full'])assert(has(key,'shadowShurikenClone'),`${key} deve possuir o Clone da Sombra de Shuriken`);
+  for(const key of ['minato-hokage','minato-guerra','minato-full'])assert(has(key,'superLightFoot'),`${key} deve possuir Super Luz do Pé`);
+  for(const key of ['minato-jonnin','minato'])assert(!has(key,'superLightFoot'),`${key} não deve possuir Super Luz do Pé`);
+  for(const key of ['minato-guerra','minato-full'])assert(has(key,'sensorTerrestre'),`${key} deve possuir Sensoriamento Terrestre`);
+  for(const key of ['minato-jonnin','minato-hokage','minato'])assert(!has(key,'sensorTerrestre'),`${key} não deve possuir Sensoriamento Terrestre`);
+
+  const shuriken=CH['minato-jonnin'].T.find(t=>t.id==='shadowShurikenClone');
+  assert.equal(shuriken.rk,'A');assert.equal(shuriken.atk,150000);assert.equal(shuriken.ag,5000);assert.equal(shuriken.ck,5000);assert.equal(shuriken.maxTargets,25);assert.equal(shuriken.cd,1);assert.deepEqual(shuriken.esc,['air']);
+  const [minato,target]=duel('minato-jonnin','naruto');minato.turns=2;target.baseReaction=0;target.mx.def=1000;
+  const hp=target.cur.hp,ck=minato.cur.ck,ag=minato.cur.ag;
+  attack(minato,target,shuriken);
+  assert.equal(target.cur.hp,hp-150000,'Clone da Sombra de Shuriken causa 150.000 de dano quando supera a DEF');
+  assert.equal(minato.cur.ck,ck-5000);assert.equal(minato.cur.ag,ag-5000);assert.equal(minato.cd.shadowShurikenClone,2,'recarga interna de 2 cobre a rodada de espera configurada como 1 turno');
+
+  const [airAttacker,airTarget]=duel('minato-jonnin','naruto');airAttacker.turns=airTarget.turns=2;airTarget.h=true;airTarget.position='air';
+  assert(escOpts(airAttacker,airTarget,shuriken).some(x=>x.kind==='air-escape'),'voo já ativo deve ser oferecido como escape contra este golpe');
+  const airHp=airTarget.cur.hp;attack(airAttacker,airTarget,shuriken);const flight= S.G.pend?.opts.find(x=>x.kind==='air-escape');assert(flight);S.G.pend.cb(flight);assert.equal(airTarget.cur.hp,airHp,'voo já ativo evita o Clone da Sombra de Shuriken');
+
+  const foot=CH['minato-hokage'].T.find(t=>t.id==='superLightFoot');
+  assert.equal(foot.rk,'A');assert.equal(foot.atk,80000);assert.equal(foot.ag,2000);assert.equal(foot.fis,1);assert.equal(foot.maxTargets??1,1);assert.deepEqual(foot.esc,['v1']);
+  const [minatoFoot,targetFoot]=duel('minato-hokage','naruto');minatoFoot.turns=2;targetFoot.baseReaction=0;targetFoot.mx.def=1000;
+  const footHp=targetFoot.cur.hp,footAg=minatoFoot.cur.ag,expected=80000+minatoFoot.mx.atk;
+  assert.equal(why(minatoFoot,targetFoot,foot),'','Super Luz do Pé deve estar disponível a curta distância');
+  attack(minatoFoot,targetFoot,foot);assert.equal(targetFoot.cur.hp,footHp-expected,'Super Luz do Pé soma o ATK atual de Minato aos 80.000 da ficha');assert.equal(minatoFoot.cur.ag,footAg-2000);
+  const [speedAttacker,speedTarget]=duel('minato-hokage','naruto');speedAttacker.turns=speedTarget.turns=2;speedTarget.h=true;
+  assert(escOpts(speedAttacker,speedTarget,foot).some(x=>x.kind==='escape'&&x.n==='Velocidade 1'),'Velocidade 1 deve ser uma opção de escape contra Super Luz do Pé');
+  const speedHp=speedTarget.cur.hp;attack(speedAttacker,speedTarget,foot);const speedEscape=S.G.pend?.opts.find(x=>x.kind==='escape'&&x.n==='Velocidade 1');assert(speedEscape);S.G.pend.cb(speedEscape);assert.equal(speedTarget.cur.hp,speedHp,'Velocidade 1 evita Super Luz do Pé');
+  const [closeAttacker,airOpponent]=duel('minato-hokage','naruto');closeAttacker.turns=2;airOpponent.position='air';
+  assert.match(why(closeAttacker,airOpponent,foot),/curto alcance/,'Super Luz do Pé não alcança um alvo voando');
+}
+{
+  const pulse=CH['minato-guerra'].T.find(t=>t.id==='sensorTerrestre');assert(pulse,'Minato Guerra deve ter Sensoriamento Terrestre');
+  assert.equal(pulse.rk,'A');assert.equal(pulse.ck,2000);assert.equal(pulse.sensorGround,true);assert.equal(pulse.sensorPulse,true);assert.equal(pulse.sensorLevel,1);
+  const [minato,target]=duel('minato-guerra','naruto'),probe={id:'groundSensorProbe',n:'Ataque oculto de teste',t:'atk',atk:1000,speed:1,esc:['ev']};target.hidden=true;
+  assert.match(why(minato,target,probe),/sensorial/,'sem pulso, Minato não localiza um alvo oculto');
+  assert.equal(why(minato,target,pulse),'','Minato no solo pode pulsar o sensor');
+  const ck=minato.cur.ck;act(minato,pulse,target);assert.equal(minato.cur.ck,ck-2000);assert.equal(minato.on.sensorTerrestre,1);assert.equal(reactionOf(minato),1,'o sensor terrestre não concede bônus de Reação');
+  assert(canSense(minato,1,target),'pulso detecta alvo oculto no solo');assert.equal(why(minato,target,probe),'','pulso permite localizar o alvo oculto no solo');
+  target.position='underground';assert(canSense(minato,1,target),'pulso detecta alvo no subsolo');
+  target.position='air';assert(!canSense(minato,1,target),'pulso não detecta alvo voando');assert.match(why(minato,target,probe),/sensorial/);
+  target.position='ground';minato.position='air';assert(!canSense(minato,1,target),'sensor deixa de funcionar se Minato perde contato com o solo');assert.match(why(minato,target,pulse),/contato físico com o solo/);
+  minato.position='ground';const ck2=minato.cur.ck;act(minato,pulse,target);assert.equal(minato.cur.ck,ck2-2000,'uma nova pulsação cobra novamente 2.000 CK');assert.equal(minato.on.sensorTerrestre,1,'renovar a pulsação não desliga o sensor');
+  tick();assert.equal(minato.on.sensorTerrestre,undefined,'a pulsação expira ao fim do ciclo atual');
+}
+{
+  const prep=CH.minato.T.find(t=>t.id==='hiraishinPrep');assert(prep,'Minato deve possuir Preparação de Terreno para o Hiraishin');
+  for(const key of Object.keys(CH).filter(key=>key.startsWith('minato')))assert(CH[key].T.some(t=>t.id==='hiraishinPrep'),`${key} deve possuir a Preparação de Terreno`);
+  const [p,o]=duel('minato','naruto');assert.equal(p.hiraishinPocket,6);const ag=p.cur.ag;
+  p.cur.ag=1000;assert.match(why(p,o,{...prep,count:2}),/Falta AG/,'preparação exige mais que 1.000 AG restantes');p.cur.ag=ag;
+  assert.equal(why(o,p,prep),'Só Minato pode preparar kunai do Hiraishin');
+  assert.match(why(p,o,{...prep,count:7}),/Só há 6 kunai/,'não permitir escolher mais kunai do que as disponíveis');
+  act(p,{...prep,count:2},o);assert.equal(p.cur.ag,ag-1000);assert.equal(p.hiraishinTerrain,2);assert.equal(p.hiraishinPocket,4);assert.equal(p.use.hiraishinPrep,1);
+  assert.match(why(p,o,prep),/Já há kunai preparadas/,'não preparar mais enquanto ainda há kunai no campo');
+  p.hiraishinTerrain=0;act(p,{...prep,count:3},o);assert.equal(p.hiraishinTerrain,3);assert.equal(p.hiraishinPocket,1,'kunai no bolso podem ser preparadas após o campo ser limpo');
+}
+{
+  const [p,o]=duel('minato','naruto'),strike={id:'hiraishinTestStrike',n:'Ataque de teste',t:'atk',atk:100000,speed:20,esc:[]};
+  assert(!escOpts(o,p,strike).some(x=>x.kind==='hiraishin'),'Hiraishin não aparece sem preparação do terreno');
+  p.hiraishinTerrain=1;p.hiraishinPocket=5;p.cur.ck=10000;p.baseReaction=0;p.immobilizedThisTurn=true;
+  assert(escOpts(o,p,strike).some(x=>x.kind==='hiraishin'),'Hiraishin dispensa Reação e continua utilizável sob imobilização física');
+  o.hidden=true;assert(!escOpts(o,p,strike).some(x=>x.kind==='hiraishin'),'Hiraishin ainda exige perceber o ataque');o.hidden=false;
+  p.immobilizedThisTurn=false;p.on.surprised=1;assert(!escOpts(o,p,strike).some(x=>x.kind==='hiraishin'),'Genjutsu que incapacita mentalmente impede Hiraishin');delete p.on.surprised;
+  p.koto=1;assert(!escOpts(o,p,strike).some(x=>x.kind==='hiraishin'),'Koto impede Hiraishin');p.koto=0;
+  p.izanamiTrapped=true;assert(!escOpts(o,p,strike).some(x=>x.kind==='hiraishin'),'Izanami impede Hiraishin');p.izanamiTrapped=false;
+  p.mentalControlTurns=1;assert(!escOpts(o,p,strike).some(x=>x.kind==='hiraishin'),'incapacitação mental por Genjutsu impede Hiraishin');p.mentalControlTurns=0;
+  p.cur.ck=5000;assert(!escOpts(o,p,strike).some(x=>x.kind==='hiraishin'),'a fuga exige CK acima do custo de 5.000');
+}
+{
+  const [p,o]=duel('minato','naruto');p.hiraishinTerrain=6;p.hiraishinPocket=0;
+  const strike={id:'hiraishinSixUseStrike',n:'Ataque de teste',t:'atk',atk:100000,speed:20,esc:[]},hp=p.cur.hp,ck=p.cur.ck;
+  for(let i=1;i<=6;i++){attack(o,p,strike);const choice=S.G.pend?.opts.find(x=>x.kind==='hiraishin');assert(choice,`Hiraishin deve estar disponível para o uso ${i}`);S.G.pend.cb(choice);assert.equal(p.hiraishinUses,i)}
+  assert.equal(p.hiraishinTerrain,0,'cada teleporte usa uma kunai marcada do campo');assert.equal(p.hiraishinPocket,6,'cada kunai usada retorna ao bolso');assert.equal(p.cur.ck,ck-30000,'cada um dos seis usos custa 5.000 CK');assert.equal(p.cur.hp,hp,'fuga Hiraishin evita todo o dano');
+  assert(!escOpts(o,p,strike).some(x=>x.kind==='hiraishin'),'o limite total de seis usos impede uma sétima fuga');
+}
+{
+  const [itachi,target]=duel('itachi','minato');target.hiraishinTerrain=3;target.hiraishinPocket=3;
+  const single={id:'singleFieldTest',n:'Ataque individual de teste',t:'atk',atk:0,speed:1,esc:[]};
+  attack(itachi,target,single);assert.equal(target.hiraishinTerrain,3,'ataques individuais não limpam o campo preparado');assert.equal(target.hiraishinUses,0,'a IA não gasta Hiraishin para evitar um golpe sem dano ou efeito');
+  const global=CH.itachi.T.find(t=>t.id==='amaterasuDouble');assert(global?.clearsHiraishinTerrain,'a Camada Dupla de Amaterasu deve estar explicitamente marcada como técnica global');
+  attack(itachi,target,{...global,atk:0,ck:0,hp:0});
+  assert.equal(target.hiraishinTerrain,0,'técnica marcada como global remove kunai ainda no campo');assert.equal(target.hiraishinPocket,3,'a limpeza global não afeta as kunai guardadas no bolso');
+}
+{
   S.SEL.me='naruto';S.SEL.ai='minato';S.SEL.d=1;S.SEL.cpu=false;S.SEL.banTechnique='';
   start();assert.equal(S.G.order[0],1,'Relâmpago Amarelo faz Minato começar mesmo com menos AG');
   S.G=null;S.SEL.me='naruto';S.SEL.ai='sasuke';
@@ -797,6 +906,33 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   assert(pending);S.G.pend.cb(pending);assert.equal(o.cur.hp,hp);assert.equal(o.cur.ag,ag-2000);
   const weak={id:'testWeak',n:'Golpe fraco',t:'atk',atk:20000,speed:1,esc:[]};
   assert(!escOpts(p,o,weak).some(x=>x.kind==='guard'),'não oferecer defesa quando DEF base já impede o golpe');
+}
+{
+  for(const key of ['minato','minato-jonnin','minato-hokage','minato-guerra','minato-full'])assert(CH[key].T.some(t=>t.id==='instantLightningSword'),`${key} deve ter Espada Relâmpago Instantânea`);
+  const [p,o]=duel('minato','naruto'),sword=CH.minato.T.find(t=>t.id==='instantLightningSword');p.on.kunai=99;o.mx.def=1000;o.h=true;
+  assert.equal(why(p,o,sword),'','Espada deve exigir Kunai empunhada e funcionar em curto alcance');
+  const opts=escOpts(p,o,sword);assert(opts.some(x=>x.n==='Evasiva'));assert(opts.some(x=>x.n==='Kawarimi'),'Kawarimi explicitamente listado deve funcionar também neste golpe curto');
+  const hp=o.cur.hp;attack(p,o,sword);const kaw=S.G.pend.opts.find(x=>x.n==='Kawarimi');assert(kaw);S.G.pend.cb(kaw);assert.equal(o.cur.hp,hp);assert.equal(o.use.kaw,1);assert.equal(o.cur.ck,o.mx.ck-500);
+  const [p2,o2]=duel('minato','naruto');p2.on.kunai=99;o2.h=true;o2.mx.def=1000;const hp2=o2.cur.hp;attack(p2,o2,sword);S.G.pend.cb(null);assert.equal(o2.cur.hp,hp2-(p2.mx.atk+5000),'ATK da espada é ATK Minato + 5.000 da Kunai empunhada');
+}
+{
+  const phases=['minato-hokage','minato-guerra','minato','minato-full'];
+  for(const key of phases)assert(CH[key].T.some(t=>t.id==='guidedThunder'),`${key} deve ter Trovão Guiado`);
+  assert(!CH['minato-jonnin'].T.some(t=>t.id==='guidedThunder'),'Jōnin não recebe Trovão Guiado');
+  const [p,o]=duel('naruto','minato-hokage');o.h=true;const strike={id:'guidedTest',n:'Ataque frontal',t:'atk',atk:100000,speed:1,esc:[]};
+  const opts=escOpts(p,o,strike),guard=opts.find(x=>x.tech?.id==='guidedThunder');assert(guard,'Trovão Guiado deve surgir contra ataque frontal individual');
+  assert(!escOpts(p,o,{...strike,id:'fieldwide',maxTargets:Infinity}).some(x=>x.tech?.id==='guidedThunder'),'não pode responder a técnica de campo inteiro');
+  assert(!escOpts(p,o,{...strike,id:'behind',frontal:false}).some(x=>x.tech?.id==='guidedThunder'),'não pode responder a ataque não frontal');
+  const hp=o.cur.hp,ck=o.cur.ck;attack(p,o,strike);const pending=S.G.pend.opts.find(x=>x.tech?.id==='guidedThunder');assert(pending);S.G.pend.cb(pending);
+  assert.equal(o.cur.hp,hp,'redirecionar o ataque impede dano a Minato sem teste de DEF');assert.equal(o.cur.ck,ck-25000,'Trovão Guiado custa 25.000 CK por resposta');
+}
+{
+  const [p,o]=duel('minato','naruto'),seal=CH.minato.T.find(t=>t.id==='hiraishinSeal');assert(seal);o.h=true;const hp=o.cur.hp,ck=p.cur.ck,ag=p.cur.ag;
+  attack(p,o,seal);const ev=S.G.pend.opts.find(x=>x.n==='Evasiva');assert(ev,'Selo isolado deve poder ser evitado com Evasiva');S.G.pend.cb(ev);assert.equal(o.hiraishinMarkedBy,undefined,'Evasiva evita a aplicação da marca');
+  const [p2,o2]=duel('minato','naruto'),seal2=CH.minato.T.find(t=>t.id==='hiraishinSeal');o2.h=true;const hp2=o2.cur.hp;attack(p2,o2,seal2);S.G.pend.cb(null);
+  assert.deepEqual(o2.hiraishinMarkedBy,{0:true},'Selo marca o alvo vivo por usuário');assert.equal(p2.hiraishinMarkCount,1);assert.equal(o2.cur.hp,hp2,'a marca não causa dano');assert.equal(p2.cur.ck,ck-1000);assert.equal(p2.cur.ag,ag-100);tick();assert.deepEqual(o2.hiraishinMarkedBy,{0:true},'a marca permanece ativa durante a luta');
+  tick();p2.atk=0;assert.match(why(p2,o2,seal2),/já está marcado/,'não permite reaplicar selo ao mesmo alvo após a recarga');
+  const [hokage,target]=duel('minato-hokage','naruto');assert.equal(cst(hokage,CH['minato-hokage'].T.find(t=>t.id==='hiraishinSeal'),'ck'),800,'Legado reduz 20% do custo CK do selo');
 }
 {
   const [p,o]=duel('minato','naruto'),pill=CH.minato.T.find(t=>t.id==='bloodPill');
@@ -1002,6 +1138,33 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const punish={id:'testPunish',n:'Golpe contra alvo vulnerável',t:'atk',atk:50000,esc:[]};
   assert.equal(estimateDamage(o,50000,punish),0,'sem vulnerabilidade, a DEF impediria o dano');
   assert(scoreAiAttack(f,o,punish)>0,'IA reconhece que um alvo vulnerável pode receber dano direto no HP');
+}
+
+{
+  const cut=CH.minato.T.find(t=>t.id==='flyingRaijinCut');assert(cut,'Corte do Raijin Voador deve estar no catálogo');
+  const [minato,target]=duel('minato','naruto');minato.on.kunai=99;const ck=minato.cur.ck,ag=minato.cur.ag,pocket=minato.hiraishinPocket;
+  assert.equal(why(minato,target,cut),'');attack(minato,target,cut);assert.equal(minato.cur.ck,ck-7000,'Corte cobra 7.000 CK conforme o PDF');assert.equal(minato.cur.ag,ag-5000,'Corte cobra 5.000 AG conforme o PDF');assert.equal(minato.hiraishinPocket,pocket-1,'Corte consome uma Kunai Hiraishin');assert.equal(minato.cd.flyingRaijinCut,3,'Corte inicia recarga');
+  assert.equal(target.cur.hp,0,'Corte causa hit kill sem defesa corporal ativa');
+  const [a,b]=duel('minato','naruto');a.on.kunai=99;b.baseReaction=5;b.h=true;const opts=escOpts(a,b,cut);assert(opts.some(x=>x.n==='Evasiva'),'Reação 5 oferece Evasiva contra Corte');assert(opts.some(x=>x.n==='Kawarimi'),'Reação 5 oferece Kawarimi contra Corte');
+  const [a2,b2]=duel('minato','naruto');a2.on.kunai=99;b2.sus=1;b2.h=true;const hp=b2.cur.hp;attack(a2,b2,cut);assert.equal(b2.cur.hp,hp,'Susanoo ativo impede o hit kill e permite resolução normal');assert.equal(b2.sus,1,'a defesa corporal ativa não é removida pelo hit kill');
+  const [a3,b3]=duel('minato','minato');a3.on.kunai=99;act(b3,CH.minato.T.find(t=>t.id==='rockDome'),a3);const domeHp=b3.cur.hp;attack(a3,b3,cut);assert.equal(domeHp-b3.cur.hp,53000,'Cúpula de Rocha ativa cancela o hit kill; após quebrá-la, dano alternativo é ATK Minato + Kunai (5.000)');assert(b3.cur.hp>0);
+  const [a4,b4]=duel('minato','minato-guerra');a4.on.kunai=99;attack(a4,b4,cut);assert.equal(b4.cur.hp,0,'Corte ilimitado pode derrotar Edo Tensei');chk();assert.equal(S.G.over,1,'Edo Tensei derrotado por hit kill não regenera');
+}
+{
+  const sword=CH.minato.T.find(t=>t.id==='instantLightningSword');assert(sword,'Espada Relâmpago Instantânea deve estar no catálogo');
+  const [minato,target]=duel('minato','naruto');minato.on.kunai=99;target.mx.def=1;const pocket=minato.hiraishinPocket;target.h=true;attack(minato,target,sword);assert(S.G.pend);S.G.pend.cb(null);assert.equal(minato.hiraishinPocket,pocket-1,'Espada usa a Kunai Hiraishin necessária');assert(target.hiraishinMarkedBy?.[0],'ataque confirmado marca o alvo');
+  const [m2,t2]=duel('minato','naruto');m2.on.kunai=99;t2.h=true;const pocket2=m2.hiraishinPocket,hp=t2.cur.hp;attack(m2,t2,sword);const dodge=S.G.pend.opts.find(x=>x.n==='Evasiva');assert(dodge,'alvo pode escapar da Espada');S.G.pend.cb(dodge);assert.equal(m2.hiraishinPocket,pocket2,'escape impede consumo da Kunai para marcação');assert(!t2.hiraishinMarkedBy?.[0],'escape impede aplicar a marca');assert.equal(t2.cur.hp,hp,'escape impede o dano');
+  const [m3,t3]=duel('minato','minato');m3.on.kunai=99;t3.h=true;act(t3,CH.minato.T.find(x=>x.id==='sensorMinato'),m3);t3.baseReaction=1;const sensorOpts=escOpts(m3,t3,sword);assert(sensorOpts.some(x=>x.kind==='hiraishin-sense-escape'),'sensorial nível 2 oferece opção especial com Reação mínima 2');
+}
+{
+  const step=CH.minato.T.find(t=>t.id==='hiraishinSecondStep');assert(step,'Segundo Passo deve estar no catálogo');
+  const [minato,target]=duel('minato-hokage','naruto');target.position='air';target.h=true;const ck=minato.cur.ck,ag=minato.cur.ag,pocket=minato.hiraishinPocket;attack(minato,target,step);assert.equal(minato.cur.ck,ck-5000,'Segundo Passo cobra 5.000 CK');assert.equal(minato.cur.ag,ag-100,'Segundo Passo cobra 100 AG');assert.equal(minato.hiraishinPocket,pocket-1,'Segundo Passo consome uma Kunai Hiraishin');assert(minato.hiraishinFollowup,'Segundo Passo deixa ataque complementar obrigatório');assert.equal(minato.position,'air','teleporte aproxima Minato da posição aérea do alvo');assert(minato.hiraishinRangeAdvantage,'teleporte registra vantagem de alcance');assert.match(why(minato,target,CH['minato-hokage'].T.find(t=>t.id==='hiraishinPrep')),/concluir o Segundo Passo/i,'não se pode encerrar com uma ação não ofensiva');
+  const shortAttack=CH['minato-hokage'].T.find(t=>t.id==='superLightFoot');target.mx.def=1;assert.equal(why(minato,target,shortAttack),'','teleporte permite ataque curto contra alvo alto no mesmo turno');const hp=target.cur.hp;attack(minato,target,shortAttack);if(S.G.pend)S.G.pend.cb(null);assert(!minato.hiraishinFollowup,'ataque complementar consome a obrigação');assert(target.cur.hp<hp,'ataque complementar é resolvido no mesmo turno');
+  const [m2,t2]=duel('minato','naruto');t2.h=true;t2.baseReaction=4;t2.speed=4;const opts=escOpts(m2,t2,step);assert(opts.some(x=>x.kind==='hiraishin-step-escape'),'Reação 4 e Velocidade 4 oferecem defesa ao Segundo Passo');t2.speed=3;assert(!escOpts(m2,t2,step).some(x=>x.kind==='hiraishin-step-escape'),'sem Velocidade 4, a defesa não é oferecida');t2.speed=4;t2.baseReaction=3;assert(!escOpts(m2,t2,step).some(x=>x.kind==='hiraishin-step-escape'),'sem Reação 4, a defesa não é oferecida');
+}
+{
+  const transport=CH.minato.T.find(t=>t.id==='hiraishinTransport');assert(transport,'transporte geral do Deus Voador do Trovão deve estar disponível');
+  const [minato,target]=duel('minato-hokage','naruto');assert.match(why(minato,target,transport),/marcado pelo Hiraishin/i,'transporte exige alvo marcado');target.hiraishinMarkedBy={0:true};target.position='air';const ck=minato.cur.ck;assert.equal(why(minato,target,transport),'');act(minato,transport,target);assert.equal(minato.cur.ck,ck-5000,'transporte cobra 5.000 CK');assert.equal(minato.position,'air','transporte permite aproximar-se logicamente da posição do alvo');assert(minato.hiraishinRangeAdvantage,'transporte habilita a vantagem de aproximação');assert.equal(why(minato,target,CH['minato-hokage'].T.find(t=>t.id==='superLightFoot')),'','aproximação permite iniciar ataque curto contra alvo no ar');
 }
 
 console.log('Todos os testes rápidos do motor passaram.');

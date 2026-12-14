@@ -143,9 +143,9 @@ export const AI_PROFILE_REVIEW = Object.freeze({
   'itachi-akatsuki-doente':Object.freeze(['A escala de ameaça e o efeito de doença além dos atributos/passivas não são definidos; 78/100 é calibração operacional.']),
   'itachi-guerra':Object.freeze(['A escala numérica de ameaça Alta/Crítica não é definida pela especificação; 75/100 é a interpretação adotada.']),
   'itachi-full':Object.freeze(['A escala numérica de ameaça Alta/Crítica não é definida pela especificação; 75/100 é a interpretação adotada.']),
-  minato:Object.freeze(['Hiraishin/kunai marcadas, centrais ao estilo canônico, não aparecem como técnica acionável na ficha; não foram inventadas.']),
-  'minato-jonnin':Object.freeze(['Hiraishin/kunai marcadas não constam como ação explícita no catálogo; não foram presumidas.']),
-  'minato-hokage':Object.freeze(['Hiraishin não aparece como técnica acionável; a passiva não foi convertida em ação extra. O catálogo não define formalmente a classe trunfo.']),
-  'minato-guerra':Object.freeze(['Hiraishin e salvamento de aliados não são ações do protótipo 1v1; não foram simulados. Modo Sábio foi tratado como poder a conter contra fichas fracas.']),
-  'minato-full':Object.freeze(['Hiraishin não está listado como técnica acionável; não foi presumido. Modo Sábio não foi colocado em assinatura.'])
+  minato:Object.freeze(['Hiraishin defensivo exige preparação de terreno; Corte, Espada, Segundo Passo e transporte geral estão implementados. Formação/Mawashi e redirecionamento de golpes em andamento permanecem pendentes no 1v1.']),
+  'minato-jonnin':Object.freeze(['Hiraishin defensivo exige preparação de terreno; Corte, Espada, Segundo Passo e transporte geral estão implementados. Formação/Mawashi e redirecionamento de golpes em andamento permanecem pendentes.']),
+  'minato-hokage':Object.freeze(['Hiraishin defensivo exige preparação de terreno; Corte, Espada, Segundo Passo e transporte geral estão implementados. Formação/Mawashi permanecem pendentes. O catálogo não define formalmente a classe trunfo.']),
+  'minato-guerra':Object.freeze(['Hiraishin defensivo exige preparação de terreno; Corte, Espada, Segundo Passo e transporte geral estão implementados. Formação/Mawashi e salvamento de aliados permanecem pendentes no protótipo 1v1. Modo Sábio foi tratado como poder a conter contra fichas fracas.']),
+  'minato-full':Object.freeze(['Hiraishin defensivo exige preparação de terreno; Corte, Espada, Segundo Passo e transporte geral estão implementados. Formação/Mawashi permanecem pendentes. Modo Sábio não foi colocado em assinatura.'])
 });

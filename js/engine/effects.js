@@ -10,14 +10,14 @@ export function setMode(f,id,on,durationOverride){const b=MOD[id].b,s=on?1:-1;
 export function off(f,id){if(MOD[id]){setMode(f,id,0);if(id=='sabio'){f.cd.sabio=Math.max(f.cd.sabio||0,(MOD[id].cooldown||0)+1);if(f.on.sensorSabio){delete f.on.sensorSabio;log(0,`${f.n} desativa Sensor Sábio junto com o Modo Sábio.`)}}}else if(id=='sus')f.sus=0;else{delete f.on[id];if(id=='mang'&&f.sus)f.sus=0}}
 export function act(f,t,o){const G=S.G;const visualKind=t.t=='sus'?'susanoo':t.t=='mode'||(t.t=='flag'&&(t.ocular||t.sensorLevel))?'transform':'activate';markVisualEvent(G,visualKind,f,o,t);if(t.t=='guard'&&t.persistentDefense&&f.on[t.id]){delete f.on[t.id];log(0,`${f.n} desativa ${t.n}.`);return}
  if(t.grp&&f.on[t.id]){off(f,t.id);log(0,`${f.n} desativa ${t.n}.`);return}
- if(t.t=='flag'&&(t.ocular||t.sensorLevel)&&f.on[t.id]){off(f,t.id);log(0,`${f.n} desativa ${t.n}.`);return}
+ if(t.t=='flag'&&(t.ocular||t.sensorLevel)&&f.on[t.id]&&!t.sensorPulse){off(f,t.id);log(0,`${f.n} desativa ${t.n}.`);return}
  for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
  f.use[t.id]=(f.use[t.id]||0)+1;
  if(t.t=='equip'){f.on.kunai=99;log(0,`${f.n} empunha uma Kunai. Agilidade −${t.ag}.`)}
  else if(t.t=='clone'){const count=t.count||1;f.cloneCount+=count;log(0,`${f.n} cria ${count} Clone${count>1?'s':''} das Sombras. Clones em campo: ${f.cloneCount}/${f.cloneLimit}. Chakra −${t.ck*count}.`)}
  else if(t.t=='sus'){f.sus=t.s;log(0,`${f.n} ativa ${t.n}.${t.chatDesc||t.desc?' '+(t.chatDesc||t.desc):''}`)}
  else if(t.t=='mode'){setMode(f,t.id,1,t.modeDuration);log(0,`${f.n} ativa ${t.n}.${t.chatDesc||t.desc?' '+(t.chatDesc||t.desc):''}`)}
- else if(t.t=='flag'){f.on[t.id]=t.turns||99;log(0,`${f.n} ativa ${t.n}.${t.chatDesc||t.desc?' '+(t.chatDesc||t.desc):''}`)}
+ else if(t.t=='flag'){if(t.hiraishinPrep){const count=Math.min(f.hiraishinPocket||0,Math.max(1,Math.floor(t.count||1)));f.hiraishinTerrain=count;f.hiraishinPocket-=count;log(0,`${f.n} prepara ${count} kunai especiais no campo para o Hiraishin; ${f.hiraishinPocket} ficam no bolso. AG −${cst(f,t,'ag')}.`)}else if(t.hiraishinTransport){f.hiraishinRangeAdvantage=true;f.position=o?.position||f.position;log(0,`${f.n} usa o Deus Voador do Trovão para se teleportar até a marca de ${o.n}; CK −${cst(f,t,'ck')}. A posição é aproximada no duelo 1×1.`)}else{f.on[t.id]=t.turns||99;log(0,`${f.n} ativa ${t.n}.${t.chatDesc||t.desc?' '+(t.chatDesc||t.desc):''}`)}}
  else if(t.t=='guard'&&t.persistentDefense){f.on[t.id]=99;log(0,`${f.n} ativa ${t.n}; DEF ${t.guardDef.toLocaleString('pt-BR')} persistente, sem manutenção.`)}
  else if(t.t=='guard')log(0,`${f.n} usa ${t.n} como defesa reativa neste golpe.`)
  else if(t.t=='restore'){for(const k in t.restore)f.cur[k]=Math.min(f.mx[k],f.cur[k]+t.restore[k]);log(0,`${f.n} usa ${t.n} e restaura ${Object.entries(t.restore).map(([k,v])=>`${k.toUpperCase()} ${cst(f,{[k]:v},k).toLocaleString('pt-BR')}`).join(' e ')} (sem superar os máximos).`)}
