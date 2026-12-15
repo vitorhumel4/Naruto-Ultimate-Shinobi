@@ -4,6 +4,7 @@ import {MOD,SUS} from '../data/shared/modes.js';
 import {FLAG} from '../data/shared/flags.js';
 import {elementsOf} from './elements.js';
 import {DIFF} from '../data/ai-levels.js';
+import {isCopyableElementalTechnique} from './sharingan-copy.js';
 import {readAdaptiveState,recordAdaptiveMatch} from './ai-adaptive.js';
 export {DIFF};
 export const fmt=n=>n>=9e8?'Ilimitado':Math.round(n).toLocaleString('pt-BR'),pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -12,7 +13,7 @@ export const S={G:null,SEL:{me:'naruto',ai:'sasuke',d:1,adaptiveStart:readAdapti
 export const opp=f=>S.G.P[0]===f?S.G.P[1]:S.G.P[0],cur=()=>S.G.P[S.G.order[S.G.i]];
 export const log=(t,m)=>{S.G.log.push([t,m])};
 export const mk=(k,h,d)=>{const ch=CH[k],st=ch.st;return{key:k,n:ch.n,h,diff:d,mx:{...st},cur:{hp:st.hp,ck:st.ck,ag:st.ag},on:{},cd:{},use:{},sus:0,turns:0,koto:0,kmark:0,kn:0,atk:0,genjutsuUsed:0,cloneCount:0,cloneDef:ch.shadowCloneDef??1000,cloneLimit:ch.shadowCloneLimit??2,cloneChoice:1,controlled:0,controlDamage:0,mentalControlTurns:0,mentalControlThisTurn:false,izanamiTrapped:false,izanamiLosses:0,izanamiSkip:false,hiraishinPocket:k.startsWith('minato')?6:0,hiraishinTerrain:0,hiraishinUses:0,hiraishinMarkCount:0,speed:st.speed||1,baseReaction:st.reaction??1,range:'short',position:'ground',hidden:false,eyes:{left:true,right:true},eyesClosed:false,eyesLost:0,eyeSacrificed:false,mangEyeLost:false,bannedTechniqueId:''}};
-export function defOf(f){let d=f.sus?SUS[f.sus].d:f.mx.def;if(f.key=='sasuke')d+=Math.floor((1-f.cur.hp/f.mx.hp)*5e4);for(const t of CH[f.key].T)if(t.persistentDefense&&t.defenseLayer=='body'&&f.on[t.id])d+=t.guardDef||0;return d}
+export function defOf(f){let d=f.sus?SUS[f.sus].d:f.mx.def;if(f.key=='sasuke')d+=Math.floor((1-f.cur.hp/f.mx.hp)*5e4);for(const t of [...CH[f.key].T,...(f.copiedTechniques||[])])if(t.persistentDefense&&t.defenseLayer=='body'&&f.on[t.id])d+=t.guardDef||0;return d}
 export function velOf(f){let v=f.speed||1;for(const k in f.on)if(MOD[k]&&MOD[k].vel)v=Math.max(v,MOD[k].vel);return v}
 function activeSensors(f,target=null){return CH[f.key].T.filter(t=>(t.sensor||t.sensorLevel)&&f.on[t.id]&&!(target?.on?.chakraMask&&(t.chakraSensor||t.commonSensor))&&(!t.sensorGround||(f.position==='ground'&&(!target||['ground','underground'].includes(target.position)))))}
 export function sensorLevel(f,target=null){return activeSensors(f,target).reduce((level,t)=>Math.max(level,t.sensorLevel||1),0)}
@@ -47,9 +48,9 @@ function hasListedEscapeNow(attacker,target,t){
   if(e=='air'&&target.position=='air')return true;
  }
 		 if((t.tg>=10||t.allowCloseKawarimi)&&(target.use.kaw||0)<5&&target.cur.ck>500)return true;
- if(t.commonKaiEscape&&CH[target.key].T.some(q=>q.genjutsuKai)&&target.cur.ck>=t.ck)return true;
- if(t.requiresSensorForEscape&&canSense(target,t.escapeSensorLevel||1)&&velOf(target)>=(t.escapeSpeed||1))return true;
- if(!t.ignoreExternal&&CH[target.key].T.some(q=>q.persistentDefense&&q.defenseLayer=='external'&&target.on[q.id]&&(q.guardDef||0)>=power))return true;
+	 if(t.commonKaiEscape&&CH[target.key].T.some(q=>q.genjutsuKai)&&target.cur.ck>=t.ck)return true;
+	 if(t.requiresSensorForEscape&&canSense(target,t.escapeSensorLevel||1)&&velOf(target)>=(t.escapeSpeed||1))return true;
+	 if(!t.ignoreExternal&&[...CH[target.key].T,...(target.copiedTechniques||[])].some(q=>q.persistentDefense&&q.defenseLayer=='external'&&target.on[q.id]&&(q.guardDef||0)>=power))return true;
  if(target.sus&&SUS[target.sus].d>=power)return true;
  return false;
 }
@@ -59,6 +60,7 @@ export function why(f,o,t){
  if(f.izanamiSkip)return'Este turno foi perdido no loop do Izanami';
 	 if(t.humanOnly&&o&&(o.human===false||t.immuneKeys?.includes(o.key)))return'Izanami só afeta humanos; Kabuto e Zetsu são imunes';
 	 if(t.nailsParalysis&&o?.nailsImmunityTurns>0)return`Alvo imune à Paralisia dos Pregos por ${o.nailsImmunityTurns} turno(s)`;
+	 if(t.copyTechnique){if(f.key!=='sasuke-waves')return'Só Sasuke País das Ondas possui Sharingan Copiar';if(!f.on.shar)return'Requer Sharingan ativo';const observation=f.observedElementalTechnique;if(!observation||!isCopyableElementalTechnique(observation.technique))return'Aguarde o adversário usar uma técnica elemental copiável';if(f.copyUsedTurn===f.turns)return'Já copiou uma técnica neste turno';if((f.copiedTechniques||[]).some(copy=>copy.copiedFromKey===observation.sourceKey&&copy.copiedFromId===observation.technique.id))return'Essa técnica já foi copiada nesta luta';if(f.cur.ck<=cst(f,t,'ck')+observation.ckPaid)return`Falta CK: precisa de ${fmt(cst(f,t,'ck')+observation.ckPaid)} para copiar`}
 	 if(f.hiraishinFollowup&&(t.t!=='atk'||t.genjutsu||t.supplementary||t.hiraishinStep))return'Escolha um ataque para concluir o Segundo Passo';
 	 if(t.sealFourSymbolsStart&&f.hiraishinFollowup)return'Conclua o Segundo Passo antes de iniciar o Selo de Quatro Símbolos';
 	 if(f.sealFourSymbolsFollowup&&!t.sealFourSymbolsFinish)return'Use o Card Recipiente agora para concluir o Selo de Quatro Símbolos';

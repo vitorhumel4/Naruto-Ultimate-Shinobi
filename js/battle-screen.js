@@ -118,6 +118,7 @@ function actionDetails(t, f) {
   for (const [key, label] of [['ck', 'CK'], ['ag', 'AG'], ['hp', 'HP']]) {
     if (t[key]) costs.push(`${label} ${fmt(cst(f, t, key))}`);
   }
+  if (t.copyTechnique) costs.push(`+ CK ${fmt(t.copyCostCk || 0)} da técnica observada`);
   const rawPower = val(t.atk, f) + (t.fis ? f.mx.atk : 0) + (t.kunaiBonus && usesKunai(f, t) ? t.kunaiBonus : 0);
   const power = (t.atk || t.fis || t.kunaiBonus) ? (t.hitKill ? `Hit kill · dano alternativo ${fmt(Math.round(rawPower * kunaiMult(f, t)))}` : `ATK ${fmt(Math.round(rawPower * kunaiMult(f, t)))}`) : '';
   const hiraishinCount = t.hiraishinPrep ? `Preparar ${t.count || 1} kunai` : '';
@@ -145,7 +146,7 @@ function hiraishinPrepChooser(G, f, prep) {
 }
 
 function buildActionPanel({G, me, ai, activeTab, selectedTechniqueId}) {
-  const T = CH[me.key].T;
+  const T = [...CH[me.key].T, ...(me.copiedTechniques || [])];
   const clone = T.find(t => t.t === 'clone');
   const hiraishinPrep = T.find(t => t.hiraishinPrep);
   const eyeControl = me.eyesLost < 2 ? `<button type="button" class="eye-control" onclick="toggleEyes()">${me.eyesClosed ? 'Abrir os olhos' : 'Fechar os olhos'}</button>` : '';
@@ -163,7 +164,7 @@ function buildActionPanel({G, me, ai, activeTab, selectedTechniqueId}) {
     return `<button type="button" class="category-tab category-tab--${category.id} ${activeTab === category.id ? 'is-selected' : ''} ${empty ? 'is-empty' : ''}" aria-pressed="${activeTab === category.id}" aria-disabled="${empty}" onclick="selectActionTab('${category.id}')">${categoryIcon(category.id)}<span>${esc(category.label)}</span><b>${count}</b></button>`;
   }).join('');
   const entries = items.map(original => {
-    const technique = original.hiraishinPrep ? {...original, count: Math.min(me.hiraishinPocket || 0, Math.max(1, Math.floor(Number(G.hiraishinPrepChoice) || 1)))} : original.t === 'clone' ? {...original, count: G.cloneChoice || 1} : original;
+    const technique = original.copyTechnique ? {...original, copyCostCk: me.observedElementalTechnique?.ckPaid || 0, desc: me.observedElementalTechnique ? `${original.desc} Técnica observada: ${me.observedElementalTechnique.technique.n} (${me.observedElementalTechnique.sourceName}).` : original.desc} : original.hiraishinPrep ? {...original, count: Math.min(me.hiraishinPocket || 0, Math.max(1, Math.floor(Number(G.hiraishinPrepChoice) || 1)))} : original.t === 'clone' ? {...original, count: G.cloneChoice || 1} : original;
     G.ui.push(technique);
     const index = G.ui.length - 1;
     const reason = why(me, ai, technique);

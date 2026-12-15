@@ -2,13 +2,16 @@
 import {MOD,SUS} from '../data/shared/modes.js';
 import {FLAG} from '../data/shared/flags.js';
 import {S,log,cst} from './rules.js';
+import {createCopiedTechnique,rememberObservedElementalTechnique} from './sharingan-copy.js';
 import {recordAdaptiveMatch} from './ai-adaptive.js';
 import {markVisualEvent} from './visual-events.js';
 export function setMode(f,id,on,durationOverride){const b=MOD[id].b,s=on?1:-1;
  for(const k in b){f.mx[k]+=s*b[k];if(k!='atk'&&k!='def'){if(on)f.cur[k]+=b[k];else f.cur[k]=Math.min(f.cur[k],f.mx[k])}}
  if(on)f.on[id]=durationOverride??MOD[id].t??99;else delete f.on[id]}
 export function off(f,id){if(MOD[id]){setMode(f,id,0);if(id=='sabio'){f.cd.sabio=Math.max(f.cd.sabio||0,(MOD[id].cooldown||0)+1);if(f.on.sensorSabio){delete f.on.sensorSabio;log(0,`${f.n} desativa Sensor Sábio junto com o Modo Sábio.`)}}}else if(id=='sus')f.sus=0;else{delete f.on[id];if(id=='mang'&&f.sus)f.sus=0}}
-export function act(f,t,o){const G=S.G;const visualKind=t.t=='sus'?'susanoo':t.t=='mode'||(t.t=='flag'&&(t.ocular||t.sensorLevel))?'transform':'activate';markVisualEvent(G,visualKind,f,o,t);if(t.t=='guard'&&t.persistentDefense&&f.on[t.id]){delete f.on[t.id];log(0,`${f.n} desativa ${t.n}.`);return}
+export function act(f,t,o){const G=S.G;const visualKind=t.t=='sus'?'susanoo':t.t=='mode'||(t.t=='flag'&&(t.ocular||t.sensorLevel))?'transform':'activate';markVisualEvent(G,visualKind,f,o,t);rememberObservedElementalTechnique(f,o,t,cst(f,t,'ck'));
+ if(t.copyTechnique){const observation=f.observedElementalTechnique,copy=createCopiedTechnique(observation);if(!copy)return;const activationCost=cst(f,t,'ck'),observedCost=observation.ckPaid;f.cur.ck-=activationCost+observedCost;f.copyUsedTurn=f.turns;f.use[t.id]=(f.use[t.id]||0)+1;f.copiedTechniques=f.copiedTechniques||[];f.copiedTechniques.push(copy);log(0,`${f.n} ativa Sharingan Copiar e aprende ${copy.n.replace(/ \(Copiado\)$/,'')} de ${observation.sourceName}; CK −${activationCost.toLocaleString('pt-BR')} da cópia e −${observedCost.toLocaleString('pt-BR')} pelo jutsu observado. A cópia fica disponível até o fim da luta.`);return}
+ if(t.t=='guard'&&t.persistentDefense&&f.on[t.id]){delete f.on[t.id];log(0,`${f.n} desativa ${t.n}.`);return}
  if(t.grp&&f.on[t.id]){off(f,t.id);log(0,`${f.n} desativa ${t.n}.`);return}
  if(t.t=='flag'&&(t.ocular||t.sensorLevel)&&f.on[t.id]&&!t.sensorPulse){off(f,t.id);log(0,`${f.n} desativa ${t.n}.`);return}
  for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);

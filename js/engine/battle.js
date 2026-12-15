@@ -7,6 +7,7 @@ import {attack,attackPowerAgainst,estimateDamage,escOpts} from './combat.js';
 import {assessThreat} from './ai-threat.js';
 import {aiProfileFor,techniqueAllowedByThreat} from './ai-techniques.js';
 import {beginAdaptiveRun,adaptDuringMatch,recordAdaptiveMatch} from './ai-adaptive.js';
+import {isCopyableElementalTechnique} from './sharingan-copy.js';
 
 export function remainingDelay(G){return Math.max(0,(G.delay||0)-(Date.now()-(G.scheduledAt||Date.now()))*(G.scheduledSpeed||G.speed||1))}
 export function schedule(fn,ms=600){const G=S.G;if(!G)return;clearTimeout(G.timer);G.pendingFn=fn;G.delay=Math.max(0,ms);G.scheduledAt=Date.now();G.scheduledSpeed=G.speed||1;if(G.paused){G.remainingMs=G.delay;G.timer=0;return}G.remainingMs=null;G.timer=setTimeout(()=>{G.timer=0;const next=G.pendingFn;G.pendingFn=null;G.delay=0;if(next&&!G.paused)next()},G.delay/(G.speed||1))}
@@ -62,6 +63,8 @@ function usefulActivation(f,o,q,T){
   if(q.t=='massacre')return o.cloneCount>0&&o.cloneDef<=5000;
   if(q.hiraishinPrep)return f.hiraishinTerrain<=0&&f.hiraishinPocket>0&&f.hiraishinUses<6&&CH[o.key].T.some(t=>t.t=='atk'&&!t.clearsHiraishinTerrain&&!why(o,f,t)&&(estimateDamage(f,attackPowerAgainst(o,f,t),t)>0||t.genjutsu&&(t.controlledTurns||t.vulnerableTurns||t.izanami)));
   if(q.id=='rastro')return T.some(t=>t.t=='atk'&&t.fis&&!why(f,o,t))&&f.key=='shisui'&&velOf(o)<(o.key=='shisui'?3:4);
+  if(q.copyTechnique)return !!f.observedElementalTechnique&&f.copyUsedTurn!==f.turns;
+  if(q.id=='shar'&&f.key=='sasuke-waves'&&CH[o.key].T.some(isCopyableElementalTechnique))return true;
   if(q.ocular||q.id=='shar')return T.some(t=>t.genjutsu&&!why({...f,on:{...f.on,[q.id]:99}},o,t));
   const fake={...f,mx:{...f.mx},cur:{...f.cur},on:{...f.on},cd:{...f.cd},use:{...f.use}};
   if(q.t=='mode')setMode(fake,q.id,1);else if(q.t=='sus')fake.sus=q.s;else if(q.t=='equip')fake.on.kunai=99;else if(q.t=='flag')fake.on[q.id]=99;else return false;
@@ -75,6 +78,8 @@ function activationScore(f,opponent,technique,level){
   if(technique.t=='guard'||technique.persistentDefense)score*=0.8+0.4*(pref.defesa??0.5);
   if(technique.genjutsu)score*=0.8+0.4*(pref.genjutsu??0.5);
   if(technique.ocular)score*=1+(bias.ocular||0);
+  if(technique.copyTechnique&&f.observedElementalTechnique&&f.copyUsedTurn!==f.turns)score+=100;
+  if(technique.id=='shar'&&f.key=='sasuke-waves'&&!f.on.shar&&CH[opponent.key].T.some(isCopyableElementalTechnique))score+=50;
   if(technique.mg)score*=1+(bias.mg||0);
   if(profile.signature?.includes(technique.id))score+=1;
   if(f.turns<=1&&profile.aberturaIds?.includes(technique.id))score+=1000;
@@ -138,19 +143,19 @@ export function rankAiAttacks(f,o,T=CH[f.key].T,threat=null){
 
 export function aiTurn(f,o){
   const G=S.G;if(G.over||cur()!==f)return;
-  const level=aiLevelFor(f),T=CH[f.key].T,threat=assessThreat(f,o,level);
+  const level=aiLevelFor(f),T=[...CH[f.key].T,...(f.copiedTechniques||[])],threat=assessThreat(f,o,level);
   if(Math.random()<level.activationChance){
     let candidates=T.filter(t=>t.t!='atk'&&t.t!='disc'&&!t.noai&&!f.on[t.id]&&!why(f,o,t));
-    candidates=candidates.filter(t=>{const u=upOf(t);return t.t=='koto'||((!t.ck||f.cur.ck-t.ck>f.mx.ck*.3)&&(!u||!u.hp||f.cur.hp>f.mx.hp*.5))});
+    candidates=candidates.filter(t=>{const u=upOf(t),copyCost=t.copyTechnique?(f.observedElementalTechnique?.ckPaid||0):0;return t.t=='koto'||((!t.ck||f.cur.ck-t.ck-copyCost>f.mx.ck*.3)&&(!u||!u.hp||f.cur.hp>f.mx.hp*.5))});
     candidates=candidates.filter(t=>t.t!='clone'||usefulActivation(f,o,t,T));
-    candidates=candidates.filter(t=>techniqueAllowedByThreat(f,t,threat));
+    candidates=candidates.filter(t=>t.copyTechnique&&f.observedElementalTechnique||t.id=='shar'&&f.key=='sasuke-waves'&&CH[o.key].T.some(isCopyableElementalTechnique)||techniqueAllowedByThreat(f,t,threat));
     if(level.id==='dificil'||level.id==='muito-dificil'){
       const passing=T.some(t=>t.t=='atk'&&!t.genjutsu&&!why(f,o,t)&&estimateDamage(o,attackPowerAgainst(f,o,t),t)>0&&escOpts(f,o,t).length==0);
-      candidates=candidates.filter(t=>t.t=='massacre'&&o.cloneCount&&o.cloneDef<=5000||!passing&&usefulActivation(f,o,t,T));
+      candidates=candidates.filter(t=>t.t=='massacre'&&o.cloneCount&&o.cloneDef<=5000||t.copyTechnique&&f.observedElementalTechnique||t.id=='shar'&&f.key=='sasuke-waves'&&CH[o.key].T.some(isCopyableElementalTechnique)||!passing&&usefulActivation(f,o,t,T));
     }
     candidates.sort((a,b)=>activationScore(f,o,b,level)-activationScore(f,o,a,level)||Math.random()-.5);
     let remaining=level.activationsPerTurn;
-    for(const t of candidates){if(remaining<=0)break;if(!why(f,o,t)){act(f,t,o);remaining--;if(chk())return}}
+    for(const t of candidates){if(remaining<=0)break;if(!why(f,o,t)){act(f,t,o);remaining--;if(t.copyTechnique){const copied=f.copiedTechniques?.at(-1);if(copied)T.push(copied)}if(chk())return}}
   }
   const legal=T.filter(t=>(t.t=='atk'||t.t=='disc')&&!why(f,o,t));
   const ranked=rankAiAttacks(f,o,legal);

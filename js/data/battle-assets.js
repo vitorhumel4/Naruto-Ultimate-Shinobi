@@ -16,6 +16,7 @@ export const BATTLE_ASSETS = {
     'naruto-waves': { portrait: 'imagens/naruto-waves.png', portraitFallback: 'imagens/naruto-full.png', sprite: 'imagens/sprites/naruto-kid-sprites.png', spriteExpected: 'imagens/sprites/naruto-kid-sprites.png' },
     sasuke: { portrait: 'imagens/Sasuke.png', sprite: 'imagens/sprites/sasuke-full-sprite.png', spriteExpected: 'imagens/sprites/sasuke-full-sprite.png' },
     'sasuke-academy': { portrait: 'imagens/sasuke-academia.png', portraitFallback: 'imagens/Sasuke.png', sprite: 'imagens/sprites/sasuke-academia-sprite.png', spriteExpected: 'imagens/sprites/sasuke-academia-sprite.png' },
+    'sasuke-waves': { portrait: 'imagens/sasuke-academia.png', portraitFallback: 'imagens/Sasuke.png', sprite: 'imagens/sprites/sasuke-academia-sprite.png', spriteExpected: 'imagens/sprites/sasuke-academia-sprite.png' },
     shisui: { portrait: 'imagens/shisui-full.png', sprite: 'imagens/sprites/shisui.png', spriteExpected: 'imagens/sprites/shisui.png' },
     itachi: { portrait: 'imagens/itachi-full.png', sprite: 'imagens/sprites/itachi.png', spriteExpected: 'imagens/sprites/itachi.png' },
     'itachi-crianca': { portrait: 'imagens/itachi-crianca.png', portraitFallback: 'imagens/itachi-full.png', sprite: null, spriteExpected: spriteExpected('itachi-crianca') },

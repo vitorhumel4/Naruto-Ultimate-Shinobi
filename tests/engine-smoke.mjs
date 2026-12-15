@@ -6,6 +6,7 @@ import {act,setMode,tick,upkeep} from '../js/engine/effects.js';
 import {endTurn,start,nextTurn,schedule,aiTurn,scoreAiAttack,rankAiAttacks,setBattleSpeed,remainingDelay,resolveExhaustionTieBreak} from '../js/engine/battle.js';
 import {attack,attackPowerAgainst,escOpts,aiEsc,estimateDamage} from '../js/engine/combat.js';
 import {compareElementalPower,isCompletelyImmune,nonImmuneElements,elementsOf} from '../js/engine/elements.js';
+import {isCopyableElementalTechnique} from '../js/engine/sharingan-copy.js';
 
 function duel(a='naruto',b='sasuke') {
   const player=mk(a,true,0), opponent=mk(b,false,1);
@@ -1265,6 +1266,65 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [minato,target]=duel('minato-hokage','naruto');target.position='air';target.h=true;const ck=minato.cur.ck,ag=minato.cur.ag,pocket=minato.hiraishinPocket;attack(minato,target,step);assert.equal(minato.cur.ck,ck-5000,'Segundo Passo cobra 5.000 CK');assert.equal(minato.cur.ag,ag-100,'Segundo Passo cobra 100 AG');assert.equal(minato.hiraishinPocket,pocket-1,'Segundo Passo consome uma Kunai Hiraishin');assert(minato.hiraishinFollowup,'Segundo Passo deixa ataque complementar obrigatório');assert.equal(minato.position,'air','teleporte aproxima Minato da posição aérea do alvo');assert(minato.hiraishinRangeAdvantage,'teleporte registra vantagem de alcance');assert.match(why(minato,target,CH['minato-hokage'].T.find(t=>t.id==='hiraishinPrep')),/concluir o Segundo Passo/i,'não se pode encerrar com uma ação não ofensiva');
   const shortAttack=CH['minato-hokage'].T.find(t=>t.id==='superLightFoot');target.mx.def=1;assert.equal(why(minato,target,shortAttack),'','teleporte permite ataque curto contra alvo alto no mesmo turno');const hp=target.cur.hp;attack(minato,target,shortAttack);if(S.G.pend)S.G.pend.cb(null);assert(!minato.hiraishinFollowup,'ataque complementar consome a obrigação');assert(target.cur.hp<hp,'ataque complementar é resolvido no mesmo turno');
   const [m2,t2]=duel('minato','naruto');t2.h=true;t2.baseReaction=4;t2.speed=4;const opts=escOpts(m2,t2,step);assert(opts.some(x=>x.kind==='hiraishin-step-escape'),'Reação 4 e Velocidade 4 oferecem defesa ao Segundo Passo');t2.speed=3;assert(!escOpts(m2,t2,step).some(x=>x.kind==='hiraishin-step-escape'),'sem Velocidade 4, a defesa não é oferecida');t2.speed=4;t2.baseReaction=3;assert(!escOpts(m2,t2,step).some(x=>x.kind==='hiraishin-step-escape'),'sem Reação 4, a defesa não é oferecida');
+}
+{
+  const version=CH['sasuke-waves'],copyCard=version.T.find(t=>t.id==='sharinganCopy');
+  assert.deepEqual(version.st,{atk:6500,def:5500,hp:11000,ag:8500,ck:18000});
+  assert.equal(mk('sasuke-waves',true,0).cloneLimit,mk('sasuke-academy',true,0).cloneLimit,'a nova fase herda os limites da Academia');
+  for(const old of CH['sasuke-academy'].T)assert(version.T.some(t=>t.id===old.id),`Sasuke País das Ondas herda ${old.n} da Academia`);
+  for(const id of ['shar','sasukeWaterWalk','genShar','sasukeInstantMovement','sharinganCopy'])assert(version.T.some(t=>t.id===id),`Sasuke País das Ondas recebe ${id}`);
+  assert(version.T.find(t=>t.id==='sasukeWaterWalk').noai,'Caminhada Aquática fica registrada, mas não simulada');
+  assert(version.passives.some(text=>text.startsWith('Despertar do Sharingan:'))&&version.passives.some(text=>text.startsWith('Laço Inesperado:')),'passivas de equipe ficam registradas sem simulação em 1×1');
+  assert(version.passives.find(text=>text.startsWith('Despertar do Sharingan:')).includes('20%')&&version.passives.find(text=>text.startsWith('Despertar do Sharingan:')).includes('10% do CK máximo'),'Despertar do Sharingan registra exatamente os limiares e a recuperação informados');
+  assert(version.passives.find(text=>text.startsWith('Laço Inesperado:')).includes('sem turno extra nem acerto garantido'),'Laço Inesperado registra as limitações confirmadas');
+  assert.equal(copyCard.rk,'S');assert.equal(copyCard.ck,3000);
+  const elemental={id:'testKaton',n:'Katon: Bola de Fogo de Teste',rk:'S',t:'atk',ck:2500,atk:1000,elements:['fire'],tg:15,speed:1,esc:[]};
+  assert.equal(isCopyableElementalTechnique(elemental),true,'técnica elemental até Rank S pode ser copiada');
+  assert.equal(isCopyableElementalTechnique({...elemental,rk:'D'}),true,'Rank D também é inferior a Rank S e pode ser copiado');
+  for(const blocked of [
+    {...elemental,elements:[]},
+    {...elemental,hiden:true},
+    {...elemental,isHiden:true},
+    {...elemental,kekkeiGenkai:true},
+    {...elemental,bloodlineTechnique:true},
+    {...elemental,genjutsu:true},
+    {...elemental,rk:'SS'},
+    {...elemental,rk:'SSS'},
+    {...elemental,t:'flag'},
+  ])assert.equal(isCopyableElementalTechnique(blocked),false,`${blocked.n} deve ser inelegível para cópia`);
+
+  const [sasuke,opponent]=duel('sasuke-waves','naruto');
+  assert.match(why(sasuke,opponent,copyCard),/Sharingan ativo/,'cópia exige Sharingan ativo');
+  sasuke.on.shar=99;
+  attack(opponent,sasuke,elemental);
+  assert.equal(sasuke.observedElementalTechnique?.technique.id,elemental.id,'Sasuke observa o mesmo jutsu elemental acabado de usar');
+  assert.equal(sasuke.observedElementalTechnique?.ckPaid,2500,'o registro guarda o CK efetivamente gasto pelo adversário');
+  assert.equal(why(sasuke,opponent,copyCard),'','Sharingan Copiar fica disponível após observar jutsu elegível');
+  const beforeCopy=sasuke.cur.ck;act(sasuke,copyCard,opponent);
+  assert.equal(sasuke.cur.ck,beforeCopy-5500,'ativação cobra 3.000 CK + 2.500 CK usados pelo oponente');
+  const copied=sasuke.copiedTechniques[0];
+  assert.equal(copied.copiedFromId,elemental.id);assert.equal(copied.ck,elemental.ck);assert.equal(copied.max,undefined,'cópia não herda limite de usos do dono original');
+  assert.equal(why(sasuke,opponent,copyCard),'Já copiou uma técnica neste turno','só pode copiar uma técnica por turno');
+  const beforeUse=sasuke.cur.ck;attack(sasuke,opponent,copied);
+  assert.equal(sasuke.cur.ck,beforeUse-2500,'cada uso da técnica copiada paga o custo normal da própria técnica');
+  assert.equal(sasuke.cd[copied.id],2,'cópia respeita o cooldown normal de Rank S');
+  sasuke.turns++;sasuke.atk=0;
+  sasuke.observedElementalTechnique={sourceKey:'itachi',sourceName:'Itachi',ckPaid:1000,technique:{...elemental,id:'testSuiton',n:'Suiton: Teste',elements:['water']}};
+  assert.equal(why(sasuke,opponent,copyCard),'','uma nova técnica pode ser copiada em um turno posterior');
+  assert.equal(sasuke.copiedTechniques.length,1,'a cópia permanece no repertório até o fim da luta');
+  assert(escOpts(opponent,sasuke,{...elemental,id:'blinkTest',esc:['cint']}).some(x=>x.n==='Cintilação'),'Deslocamento Instantâneo reutiliza a evasão Cintilação já existente');
+}
+{
+  const [sasuke,opponent]=duel('sasuke-waves','naruto');sasuke.on.shar=99;
+  const earthGuard={id:'testEarthGuard',n:'Doton: Barreira de Teste',rk:'B',t:'guard',guardDef:10000,ck:2000,persistentDefense:true,defenseLayer:'external',elements:['earth']};
+  act(opponent,earthGuard,sasuke);
+  const before=sasuke.cur.ck;act(sasuke,CH['sasuke-waves'].T.find(t=>t.copyTechnique),opponent);
+  assert.equal(sasuke.cur.ck,before-5000,'copiar a defesa cobra 3.000 CK + os 2.000 CK usados no Doton');
+  const copiedGuard=sasuke.copiedTechniques[0];assert.equal(copiedGuard.requiresNature,undefined,'a cópia remove o requisito de natureza do usuário original');
+  assert(escOpts(opponent,sasuke,{id:'copiedDefenseProbe',n:'Katon: Ataque de Teste',rk:'B',t:'atk',atk:9000,elements:['fire'],tg:15,speed:1,esc:[]}).some(option=>option.kind==='guard'&&option.tech.id===copiedGuard.id),'defesa elemental copiada aparece como reação quando pode bloquear o golpe');
+  act(sasuke,copiedGuard,opponent);
+  assert(sasuke.on[copiedGuard.id],'a técnica elemental defensiva copiada pode ser ativada');
+  assert.equal(estimateDamage(sasuke,9000,{id:'fireTest',rk:'B',elements:['fire']}),0,'escudo persistente copiado participa do cálculo de dano');
 }
 {
   const transport=CH.minato.T.find(t=>t.id==='hiraishinTransport');assert(transport,'transporte geral do Deus Voador do Trovão deve estar disponível');

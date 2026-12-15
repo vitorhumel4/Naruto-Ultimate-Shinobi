@@ -8,14 +8,16 @@ import {aiLevelFor} from '../data/ai-levels.js';
 import {aiProfileFor} from './ai-techniques.js';
 import {recordAdaptiveMatch} from './ai-adaptive.js';
 import {markVisualEvent} from './visual-events.js';
+import {rememberObservedElementalTechnique} from './sharingan-copy.js';
 
 // Passiva Visão Analítica: técnica já vista causa menos dano
 function analytic(d,t){const v=CH[d.key].analyticSight;if(!v||!t.id)return 1;d.seen=d.seen||{};const known=!!d.seen[t.id];d.seen[t.id]=1;if(known)log(0,`Visão Analítica: ${d.n} já viu ${t.n} e reduz o dano em ${Math.round(v*100)}%.`);return known?1-v:1}
 // Passiva Fluxo da Ilusão: genjutsu bem-sucedido devolve CK
 function genFlow(f){const v=CH[f.key].genjutsuFlow;if(!v||f.flowTurn===f.turns)return;f.flowTurn=f.turns;const g=Math.min(f.mx.ck-f.cur.ck,Math.round(f.mx.ck*v));if(g>0){f.cur.ck+=g;log(0,`Fluxo da Ilusão: ${f.n} recupera ${fmt(g)} CK ao prender o alvo no genjutsu.`)}}
 function elementalImmunities(f,t={}){const immune=new Set(CH[f.key].immuneElements||[]);for(const k in f.on)for(const e of MOD[k]?.immuneElements||[])immune.add(e);for(const e of SUS[f.sus]?.immuneElements||[])immune.add(e);if(f.on.mantoZero){const ranks={C:1,B:2,A:3,S:4,SS:5,SSS:6};if((ranks[t.rk]||99)<=ranks.S)immune.add('fire')}return[...immune]}
-function activeExternalShield(f){return CH[f.key].T.find(t=>t.persistentDefense&&t.defenseLayer=='external'&&f.on[t.id])}
-function hitKillProtected(f){return !!(f.sus||activeExternalShield(f)||CH[f.key].T.some(t=>t.persistentDefense&&t.defenseLayer=='body'&&f.on[t.id]))}
+const techniquesFor=f=>[...CH[f.key].T,...(f.copiedTechniques||[])];
+function activeExternalShield(f){return techniquesFor(f).find(t=>t.persistentDefense&&t.defenseLayer=='external'&&f.on[t.id])}
+function hitKillProtected(f){return !!(f.sus||activeExternalShield(f)||techniquesFor(f).some(t=>t.persistentDefense&&t.defenseLayer=='body'&&f.on[t.id]))}
 function adjustedPowers(at,t,defense){const attackElements=nonImmuneElements(elementsOf(t),[]),relation=compareElementalPower(attackElements,elementsOf(defense));return{attack:at*relation.attackFactor,defense:(defense.guardDef||0)*relation.defenseFactor,relation:relation.relation}}
 function applyHiraishinMark(f,o,consumeKunai=false){const slot=S.G.P.indexOf(f);o.hiraishinMarkedBy=o.hiraishinMarkedBy||{};if(o.hiraishinMarkedBy[slot]||(f.hiraishinMarkCount||0)>=10)return false;if(consumeKunai){if((f.hiraishinPocket||0)<=0)return false;f.hiraishinPocket--}o.hiraishinMarkedBy[slot]=true;f.hiraishinMarkCount=(f.hiraishinMarkCount||0)+1;log(0,`${f.n} aplica o Selo do Deus Voador do Trovão em ${o.n}; marca persistente (${f.hiraishinMarkCount}/10 alvos)${consumeKunai?'; 1 Kunai Hiraishin usada':''}.`);return true}
 export function estimateDamage(o,at,t={}){const elements=elementsOf(t),immune=elementalImmunities(o,t);if(isCompletelyImmune(elements,immune))return 0;const usable=nonImmuneElements(elements,immune);let power=at;
@@ -55,9 +57,10 @@ export function escOpts(f,o,t){const r=[],a=attackPowerAgainst(f,o,t),cost=Math.
  if(!t.genjutsu&&canReact&&o.on.kunai&&t.weapon&&t.ranged&&o.cur.ag>500)r.push({n:'Bloqueio da Kunai',cost:0,ag:500,kind:'block',desc:'Bloqueia apenas armamentos comuns arremessados, como Kunai e Shuriken.'});
  if(!t.genjutsu||t.susanooDefense)r.push(...defenseOpts(o,f,a,t));
  if(t.armament&&o.on.mantoZero&&canReact){const roar=CH[o.key].T.find(q=>q.id=='megaRoar');if(roar&&o.cur.ck>roar.ck&&(o.cd[roar.id]||0)<=0)r.push({n:'Mega Rugido — defesa frontal',kind:'mega-roar-block',tech:roar,cost:roar.ck,desc:'O Manto de Zero Caudas bloqueia projéteis de armamento; custa CK 5.000 e inicia 1 turno de recarga.'})}return r}
-function defenseOpts(o,f,at,t){const r=[],list=CH[o.key].T,speed=t.speed||1,requiredReaction=speed+(CH[f.key].improvisoPuro&&t.surprise?1:0)+lastStandReact(f),canReact=reactionOf(o)+fieldReflex(o,at)>=requiredReaction,threat=estimateDamage(o,at,t)>0;
-	 for(const q of list){const active=Object.keys(o.on).filter(k=>MOD[k]&&CH[o.key].T.some(x=>x.id==k&&x.grp));
-	  if(q.redirectsAttacks&&(t.genjutsu||t.fieldWide||t.maxTargets===Infinity||t.frontal===false))continue;
+
+function defenseOpts(o,f,at,t){const r=[],list=[...CH[o.key].T,...(o.copiedTechniques||[])],speed=t.speed||1,requiredReaction=speed+(CH[f.key].improvisoPuro&&t.surprise?1:0)+lastStandReact(f),canReact=reactionOf(o)+fieldReflex(o,at)>=requiredReaction,threat=estimateDamage(o,at,t)>0;
+		 for(const q of list){const active=Object.keys(o.on).filter(k=>MOD[k]&&CH[o.key].T.some(x=>x.id==k&&x.grp));
+		  if(q.redirectsAttacks&&(t.genjutsu||t.fieldWide||t.maxTargets===Infinity||t.frontal===false))continue;
   if(q.t=='mode'&&q.grp){if(o.on[q.id]||active.some(k=>(MOD[k].power||0)>=(MOD[q.id].power||0)))continue}
   else if(why(o,f,q))continue;
   if(reactionOf(o)+fieldReflex(o,at)<requiredReaction)continue;
@@ -69,7 +72,7 @@ function defenseOpts(o,f,at,t){const r=[],list=CH[o.key].T,speed=t.speed||1,requ
   if(q.id=='yata'&&threat&&t.frontal!==false)r.push({n:'Ativar Espelho de Yata',kind:'yata-activate',tech:q,cost:cst(o,q,'ck')+cst(o,q,'ag'),desc:'Ativação e empunhadura custam CK 20.000 + AG 20.000; anula o golpe frontal.'});
  }
  if(canReact&&o.on.yata&&t.frontal!==false)r.push({n:'Bloquear com Espelho de Yata',kind:'yata',desc:'Anula ataques frontais enquanto o escudo está ativo.'});return r}
-export function attack(f,o,t){const G=S.G;if(t.nailsParalysis&&(o.nailsImmunityTurns||0)>0){log(0,`${o.n} está imune à Paralisia dos Pregos; ${t.n} não causa dano nem consome recursos.`);return}const completesHiraishinStep=!!(f.hiraishinFollowup&&t.t=='atk'&&!t.hiraishinStep);if(completesHiraishinStep){f.hiraishinFollowup=false;log(0,`${f.n} conclui o Segundo Passo com ${t.n}.`)}G.lastTech=t;G.lastFrom=f;markVisualEvent(G,t.genjutsu?'genjutsu':'attack',f,o,t);for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
+export function attack(f,o,t){const G=S.G;if(t.nailsParalysis&&(o.nailsImmunityTurns||0)>0){log(0,`${o.n} está imune à Paralisia dos Pregos; ${t.n} não causa dano nem consome recursos.`);return}const completesHiraishinStep=!!(f.hiraishinFollowup&&t.t=='atk'&&!t.hiraishinStep);if(completesHiraishinStep){f.hiraishinFollowup=false;log(0,`${f.n} conclui o Segundo Passo com ${t.n}.`)}rememberObservedElementalTechnique(f,o,t,cst(f,t,'ck'));G.lastTech=t;G.lastFrom=f;markVisualEvent(G,t.genjutsu?'genjutsu':'attack',f,o,t);for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
  if(t.consumeHiraishinKunaiOnUse){f.hiraishinPocket=Math.max(0,(f.hiraishinPocket||0)-1);log(0,`${f.n} consome 1 Kunai Hiraishin; ${f.hiraishinPocket} restam no bolso.`)}
  if(t.followupId){f.cd[t.followupId]=Math.max(f.cd[t.followupId]||0,cooldownOf(CH[f.key].T.find(q=>q.id==t.followupId)||{})+1);if(t.consumeClone&&f.cloneCount){f.cloneCount--;log(0,`${f.n} consome 1 Clone das Sombras como executor.`)}}
 	 const supplementary=!!(t.genjutsu||t.supplementary);if(t.genjutsu)f.genjutsuUsed=1;else if(!supplementary||t.sealFourSymbolsStart)f.atk=1;
@@ -104,7 +107,7 @@ export function attack(f,o,t){const G=S.G;if(t.nailsParalysis&&(o.nailsImmunityT
   let power=at;const usable=nonImmuneElements(attackElements,immune),reactive=choice?.kind=='guard'&&!choice.tech.persistentDefense?choice.tech:null;
   if(reactive?.defenseLayer=='external'){const p=adjustedPowers(power,{...t,elements:usable},reactive);power=p.attack;if(power<=p.defense){log(0,`${reactive.n} bloqueia o golpe; ATK elemental efetivo ${fmt(power)} não supera a DEF ${fmt(p.defense)}.`);return}log(0,`${reactive.n} é superada pelo ataque; a técnica prossegue.`)}
   const shield=activeExternalShield(defender);if(shield&&!t.ignoreExternal){const p=adjustedPowers(power,{...t,elements:usable},shield);power=p.attack;if(power<=p.defense){log(0,`${shield.n} bloqueia o golpe; ATK efetivo ${fmt(power)} não supera a DEF ${fmt(p.defense)}.`);return}delete defender.on[shield.id];log(0,`${shield.n} é destruída: recebeu potência ${fmt(power)}, superior à sua DEF ${fmt(p.defense)}.`)}
-	  const armor=CH[defender.key].T.find(q=>q.persistentDefense&&q.defenseLayer=='body'&&defender.on[q.id]);if(armor&&(t.piercesBodyArmor||(t.armament&&armor.breakOnArmament))){delete defender.on[armor.id];log(0,`${armor.n} é burlado/quebrado por ${t.n}.`)}else if(armor&&power>armor.guardDef){delete defender.on[armor.id];log(0,`${armor.n} é destruído: ATK ${fmt(power)} supera sua DEF ${fmt(armor.guardDef)}.`)}
+	  const armor=techniquesFor(defender).find(q=>q.persistentDefense&&q.defenseLayer=='body'&&defender.on[q.id]);if(armor&&(t.piercesBodyArmor||(t.armament&&armor.breakOnArmament))){delete defender.on[armor.id];log(0,`${armor.n} é burlado/quebrado por ${t.n}.`)}else if(armor&&power>armor.guardDef){delete defender.on[armor.id];log(0,`${armor.n} é destruído: ATK ${fmt(power)} supera sua DEF ${fmt(armor.guardDef)}.`)}
   const seenMult=analytic(defender,t),external=!!defender.sus,bodyGuard=choice?.kind=='guard'&&choice.tech.defenseLayer!='external'?choice.tech.guardDef:0,d=defOf(defender)+bodyGuard,bypass=(t.directHp&&(t.ignoreExternal||!external))||(!external&&defender.on.surprised),surpriseMult=!!(t.surprise&&CH[defender.key].surpriseVulnerability)?1.25:1;let hitLanded=false,damageDealt=0,visualDamage=0;
 	  if(t.hitKill&&!protectedAtImpact){damageDealt=Math.max(0,defender.cur.hp);defender.cur.hp=0;hitLanded=true;visualDamage=damageDealt;log(0,`${defender.n} é derrotado pelo hit kill do ${t.n}; nenhuma defesa corporal estava ativa.`)}
 	  else if(bypass){damageDealt=Math.round(power*surpriseMult*seenMult);defender.cur.hp-=damageDealt;hitLanded=true;visualDamage=damageDealt;log(0,`${defender.n} sofre ${fmt(damageDealt)} de dano direto no HP${t.directHp?' (ignora DEF corporal)':' (vulnerável pelo Genjutsu)'}${surpriseMult>1?' — Irmão do Gênio: +25% após defesa':''}.`)}

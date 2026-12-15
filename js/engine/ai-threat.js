@@ -9,7 +9,7 @@ const pct=(fighter,key)=>fighter?.mx?.[key]>0?clamp(fighter.cur[key]/fighter.mx[
 const bandFor=score=>score<25?'Baixa':score<50?'Média':score<75?'Alta':'Crítica';
 
 function availableThreats(attacker,defender,quality) {
-  const techniques=CH[attacker.key].T.filter(t=>
+  const techniques=[...CH[attacker.key].T,...(attacker.copiedTechniques||[])].filter(t=>
     (t.t==='atk'||t.t==='disc')&&!why({...attacker,atk:0,genjutsuUsed:0},defender,t));
   const threats=[];
   for(const technique of techniques) {

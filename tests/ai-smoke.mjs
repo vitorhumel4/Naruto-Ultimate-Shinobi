@@ -4,7 +4,7 @@ import {AI_LEVELS} from '../js/data/ai-levels.js';
 import {S,mk,why} from '../js/engine/rules.js';
 import {assessThreat} from '../js/engine/ai-threat.js';
 import {classifyTechnique,minimumThreatFor,techniqueAllowedByThreat} from '../js/engine/ai-techniques.js';
-import {rankAiAttacks} from '../js/engine/battle.js';
+import {aiTurn,rankAiAttacks} from '../js/engine/battle.js';
 import {ADAPTIVE_STORAGE_KEY,adaptDuringMatch,beginAdaptiveRun,readAdaptiveState,recordAdaptiveMatch,resetAdaptiveStateForTest} from '../js/engine/ai-adaptive.js';
 
 const originalRandom=Math.random;
@@ -166,6 +166,29 @@ try {
     assert.equal(readAdaptiveState().history.length,4);
     assert(storage.has(ADAPTIVE_STORAGE_KEY),'histórico persistido em localStorage');
     assert.equal(JSON.parse(storage.get(ADAPTIVE_STORAGE_KEY)).level,1);
+  }
+
+  {
+    const [opponent,bot]=duel('naruto','sasuke-waves',3);
+    const originalTechniques=CH['sasuke-waves'].T;
+    CH['sasuke-waves'].T=[originalTechniques.find(technique=>technique.copyTechnique)];
+    bot.on.shar=99;
+    bot.observedElementalTechnique={sourceKey:'naruto',sourceName:'Naruto',ckPaid:1500,technique:{id:'aiCopyFire',n:'Katon: Ataque de Teste',rk:'S',t:'atk',atk:100000,ck:1200,elements:['fire'],tg:15,speed:1,esc:[]}};
+    S.G.order=[1,0];S.G.i=0;
+    const oldSetTimeout=globalThis.setTimeout,oldClearTimeout=globalThis.clearTimeout,oldRandom=Math.random,timers=[];
+    globalThis.setTimeout=fn=>{timers.push(fn);return timers.length};globalThis.clearTimeout=()=>{};Math.random=()=>0;
+    try {
+      const before=bot.cur.ck;
+      aiTurn(bot,opponent);
+      assert.equal(bot.copiedTechniques.length,1,'IA deve copiar a técnica elemental observada, mesmo em dificuldade alta');
+      assert(bot.cur.ck<=before-4500,'IA também paga os 3.000 CK de cópia e os 1.500 CK gastos pelo oponente');
+      assert(S.G.log.some(([,message])=>message.includes('CK −3.000 da cópia e −1.500 pelo jutsu observado')),'log da IA discrimina o custo de ativação e o chakra observado');
+      const copied=bot.copiedTechniques[0];
+      assert(rankAiAttacks(bot,opponent,[...CH[bot.key].T,...bot.copiedTechniques]).some(([technique])=>technique.id===copied.id),'a IA inclui a técnica copiada no repertório ofensivo');
+      timers[0]?.();
+      assert.equal(S.G.lastTech?.id,copied.id,'a IA deve executar o ataque copiado quando for a melhor ação disponível');
+      assert(bot.cur.ck<=before-5700,'a IA paga também o CK normal ao usar a técnica copiada');
+    } finally {CH['sasuke-waves'].T=originalTechniques;globalThis.setTimeout=oldSetTimeout;globalThis.clearTimeout=oldClearTimeout;Math.random=oldRandom}
   }
 
   console.log('ai-smoke: OK (níveis, ameaça, classes, contenção, assinaturas e adaptação)');

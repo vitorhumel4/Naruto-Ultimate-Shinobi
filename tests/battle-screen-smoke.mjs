@@ -21,6 +21,7 @@ for (const [key, path] of Object.entries({
   'naruto-waves': 'imagens/sprites/naruto-kid-sprites.png',
   sasuke: 'imagens/sprites/sasuke-full-sprite.png',
   'sasuke-academy': 'imagens/sprites/sasuke-academia-sprite.png',
+  'sasuke-waves': 'imagens/sprites/sasuke-academia-sprite.png',
   itachi: 'imagens/sprites/itachi.png',
   shisui: 'imagens/sprites/shisui.png',
   minato: 'imagens/minato.png',
@@ -63,6 +64,16 @@ const activations = view({activeTab: 'activations'});
 assert(activations.includes('Kunais no bolso: 6') && activations.includes('Preparar 1 kunai') && activations.includes('setHiraishinKunai(this.value)'), 'a seleção de Preparação deve informar o total no bolso e permitir escolher a quantidade');
 assert(activations.includes('Preparação de Terreno (Hiraishin)') && activations.includes('AG 1.000'), 'a ação de preparação deve aparecer com seu custo');
 assert(activations.includes('Técnica Sensorial') && activations.includes('CK 1.000'), 'Técnica Sensorial deve aparecer nas ativações com custo correto');
+const sasukeWaves = mk('sasuke-waves', true, 1), wavesOpponent = mk('naruto', false, 1);
+sasukeWaves.on.shar = 99;
+sasukeWaves.observedElementalTechnique = {sourceKey: 'naruto', sourceName: 'Naruto', ckPaid: 2500, technique: {n: 'Katon: Bola de Fogo de Teste'}};
+sasukeWaves.copiedTechniques = [{id: 'copy-naruto-testKaton', n: 'Katon: Bola de Fogo de Teste (Copiado)', rk: 'S', t: 'atk', ck: 2500, atk: 1000, elements: ['fire'], copiedTechnique: true}];
+const copyGame = {P: [sasukeWaves, wavesOpponent], order: [0, 1], i: 0, round: 2, log: [], over: 0, pend: null, cpuMode: false, paused: false, ui: []};
+const copyActions = renderBattleScreen({G: copyGame, me: sasukeWaves, ai: wavesOpponent, current: sasukeWaves, activeTab: 'activations', selectedTechniqueId: 'sharinganCopy', logExpanded: true, visualEvent: null, intro: false, soundEnabled: true});
+assert(copyActions.includes('CK 3.000') && copyActions.includes('CK 2.500 da técnica observada'), 'Sharingan Copiar deve exibir os 3.000 CK e o CK adicional observado');
+assert(copyActions.includes('Katon: Bola de Fogo de Teste') && copyActions.includes('Naruto'), 'a prévia deve identificar a técnica e o adversário observados');
+const copiedActions = renderBattleScreen({G: copyGame, me: sasukeWaves, ai: wavesOpponent, current: sasukeWaves, activeTab: 'offensive', selectedTechniqueId: 'copy-naruto-testKaton', logExpanded: true, visualEvent: null, intro: false, soundEnabled: true});
+assert(copiedActions.includes('Katon: Bola de Fogo de Teste (Copiado)'), 'a técnica aprendida deve aparecer entre os jutsus ofensivos');
 const minatoOffense = view({activeTab: 'offensive'});
 assert(minatoOffense.includes('Técnica do Clone da Sombra de Shuriken') && minatoOffense.includes('CK 5.000') && minatoOffense.includes('AG 5.000'), 'Clone da Sombra de Shuriken deve aparecer nos ataques ofensivos com custos corretos');
 player.sealFourSymbolsFollowup = true;
