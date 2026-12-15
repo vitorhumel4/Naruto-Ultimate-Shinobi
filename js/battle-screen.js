@@ -55,8 +55,7 @@ function auraFor(f) {
 
 function stageFighter(f, side, current, G, visualEvent = null) {
   const asset = BATTLE_ASSETS.characters[f.key];
-  const sprite = asset?.sprite || BATTLE_ASSETS.placeholders.fighter;
-  const count = Math.min(3, Math.max(0, f.cloneCount));
+const sprite = asset?.sprite || asset?.spriteExpected || BATTLE_ASSETS.placeholders.fighter;  const count = Math.min(3, Math.max(0, f.cloneCount));
   const active = current === f && !G.over;
   const placeholder = !asset?.sprite;
   const fighterIndex = G.P.indexOf(f);
@@ -215,7 +214,10 @@ export function renderBattleScreen({G, me, ai, current, activeTab, selectedTechn
   const action = canAct ? buildActionPanel({G, me, ai, activeTab, selectedTechniqueId}) : '';
   const inactiveMessage = !G.over && !G.pend && current === me && me.h && me.izanamiSkip ? `<p class="battle-message">${esc(me.n)} perdeu este turno no loop do Izanami.</p>` : !G.over && !G.pend && !canAct ? `<p class="battle-message">${G.paused ? 'A partida está pausada.' : G.cpuMode ? 'A CPU está resolvendo a luta automaticamente.' : `Aguarde a jogada de ${esc(current.n)}.`}</p>` : '';
   const result = G.over ? `<section class="result-banner"><span class="panel-eyebrow">FIM DO COMBATE</span><b>${esc(G.msg)}</b></section>` : '';
-  const missingStageAssets = !BATTLE_ASSETS.characters[me.key]?.sprite || !BATTLE_ASSETS.characters[ai.key]?.sprite;
+const missingStageAssets = [me, ai].some(f => {
+  const asset = BATTLE_ASSETS.characters[f.key];
+  return !asset?.sprite && !asset?.spriteExpected;
+});
   const groundline = missingStageAssets ? '<div class="battle-arena__groundline"><span>SPRITES ESPECÍFICOS PENDENTES · PLACEHOLDER GENÉRICO EM USO</span></div>' : '';
   const arena = BATTLE_ASSETS.backgrounds.default;
   const eventLabel = visualEvent ? visualEvent.kind === 'damage' && visualEvent.amount ? `−${fmt(visualEvent.amount)} HP` : ['blocked', 'evade', 'clone-break'].includes(visualEvent.kind) ? VISUAL_EVENT_LABELS[visualEvent.kind] : visualEvent.label || VISUAL_EVENT_LABELS[visualEvent.kind] || 'AÇÃO' : '';
