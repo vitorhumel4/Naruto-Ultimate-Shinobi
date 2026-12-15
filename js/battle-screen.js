@@ -4,6 +4,7 @@ import {MOD, SUS} from './data/shared/modes.js';
 import {FLAG} from './data/shared/flags.js';
 import {BATTLE_ASSETS, categoryIcon} from './data/battle-assets.js';
 import {portrait} from './data/portraits.js';
+import {escalaDe, alturaDe} from './data/escala.js';
 import {DIFF, fmt, val, defOf, why, cst, upOf, reactionOf, velOf, usesKunai, kunaiMult} from './engine/rules.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -23,7 +24,6 @@ function currentStates(f) {
   if (f.cloneCount) states.push(`Clones das Sombras ×${f.cloneCount}`);
   if (f.hiraishinMarkedBy && Object.values(f.hiraishinMarkedBy).some(Boolean)) states.push('Marcado pelo Selo Hiraishin');
   if (f.hiraishinFollowup) states.push('Segundo Passo · escolha um ataque neste turno');
-  if (f.sealFourSymbolsFollowup) states.push('Selo de Quatro Símbolos · use Card Recipiente agora');
   if (f.hiraishinRangeAdvantage) states.push('Posicionado junto à marca Hiraishin');
   if (f.key.startsWith('minato')) {
     if (f.hiraishinTerrain > 0) states.push(`Terreno Hiraishin · ${f.hiraishinTerrain} kunai`);
@@ -55,14 +55,15 @@ function auraFor(f) {
 
 function stageFighter(f, side, current, G, visualEvent = null) {
   const asset = BATTLE_ASSETS.characters[f.key];
-const sprite = asset?.sprite || asset?.spriteExpected || BATTLE_ASSETS.placeholders.fighter;  const count = Math.min(3, Math.max(0, f.cloneCount));
+  const sprite = asset?.sprite || BATTLE_ASSETS.placeholders.fighter;
+  const count = Math.min(3, Math.max(0, f.cloneCount));
   const active = current === f && !G.over;
   const placeholder = !asset?.sprite;
   const fighterIndex = G.P.indexOf(f);
   const vfxRole = visualEvent?.actorIndex === fighterIndex ? 'actor' : visualEvent?.targetIndex === fighterIndex ? 'target' : '';
   const vfxClass = vfxRole ? `vfx-${vfxRole} vfx--${esc(visualEvent.kind)}` : '';
   const clones = Array.from({length: count}, (_, index) => `<img class="stage-clone" style="--clone-index:${index}" src="${esc(sprite)}" alt="" aria-hidden="true">`).join('');
-  return `<div class="stage-fighter stage-fighter--${side} ${active ? 'is-acting' : ''} ${auraFor(f)} ${vfxClass}" data-character-key="${esc(f.key)}" aria-label="${esc(f.n)}${f.cloneCount ? `, ${f.cloneCount} Clones das Sombras` : ''}"><div class="stage-fighter__art">${clones}<img class="stage-fighter__sprite" src="${esc(sprite)}" alt="" aria-hidden="true" onerror="this.remove()"><span class="stage-fighter__fallback" aria-hidden="true">${esc(f.n.trim().charAt(0).toUpperCase())}</span></div><div class="stage-fighter__label"><span class="stage-turn-tag">${active ? f.h ? 'SUA VEZ' : G.cpuMode ? 'TURNO DA CPU' : 'CPU' : rightSide(side) ? 'P2' : 'P1'}</span><b>${esc(f.n)}</b><small>ATK ${esc(fmt(f.mx.atk))} · DEF ${esc(fmt(defOf(f)))}</small>${f.cloneCount ? `<em>Clones ×${f.cloneCount}</em>` : ''}${placeholder ? '<i>ARTE PROVISÓRIA</i>' : ''}</div></div>`;
+  return `<div class="stage-fighter stage-fighter--${side} ${active ? 'is-acting' : ''} ${auraFor(f)} ${vfxClass}" data-character-key="${esc(f.key)}" data-scale="${escalaDe(f.key)}" style="--tier:${alturaDe(f.key)}" aria-label="${esc(f.n)}${f.cloneCount ? `, ${f.cloneCount} Clones das Sombras` : ''}"><div class="stage-fighter__art">${clones}<img class="stage-fighter__sprite" src="${esc(sprite)}" alt="" aria-hidden="true" onerror="this.remove()"><span class="stage-fighter__fallback" aria-hidden="true">${esc(f.n.trim().charAt(0).toUpperCase())}</span></div><div class="stage-fighter__label"><span class="stage-turn-tag">${active ? f.h ? 'SUA VEZ' : G.cpuMode ? 'TURNO DA CPU' : 'CPU' : rightSide(side) ? 'P2' : 'P1'}</span><b>${esc(f.n)}</b><small>ATK ${esc(fmt(f.mx.atk))} · DEF ${esc(fmt(defOf(f)))}</small>${f.cloneCount ? `<em>Clones ×${f.cloneCount}</em>` : ''}${placeholder ? '<i>ARTE PROVISÓRIA</i>' : ''}</div></div>`;
 }
 
 function rightSide(side) { return side === 'right'; }
@@ -117,7 +118,6 @@ function actionDetails(t, f) {
   for (const [key, label] of [['ck', 'CK'], ['ag', 'AG'], ['hp', 'HP']]) {
     if (t[key]) costs.push(`${label} ${fmt(cst(f, t, key))}`);
   }
-  if (t.copyTechnique) costs.push(`+ CK ${fmt(t.copyCostCk || 0)} da técnica observada`);
   const rawPower = val(t.atk, f) + (t.fis ? f.mx.atk : 0) + (t.kunaiBonus && usesKunai(f, t) ? t.kunaiBonus : 0);
   const power = (t.atk || t.fis || t.kunaiBonus) ? (t.hitKill ? `Hit kill · dano alternativo ${fmt(Math.round(rawPower * kunaiMult(f, t)))}` : `ATK ${fmt(Math.round(rawPower * kunaiMult(f, t)))}`) : '';
   const hiraishinCount = t.hiraishinPrep ? `Preparar ${t.count || 1} kunai` : '';
@@ -145,7 +145,7 @@ function hiraishinPrepChooser(G, f, prep) {
 }
 
 function buildActionPanel({G, me, ai, activeTab, selectedTechniqueId}) {
-  const T = [...CH[me.key].T, ...(me.copiedTechniques || [])];
+  const T = CH[me.key].T;
   const clone = T.find(t => t.t === 'clone');
   const hiraishinPrep = T.find(t => t.hiraishinPrep);
   const eyeControl = me.eyesLost < 2 ? `<button type="button" class="eye-control" onclick="toggleEyes()">${me.eyesClosed ? 'Abrir os olhos' : 'Fechar os olhos'}</button>` : '';
@@ -163,7 +163,7 @@ function buildActionPanel({G, me, ai, activeTab, selectedTechniqueId}) {
     return `<button type="button" class="category-tab category-tab--${category.id} ${activeTab === category.id ? 'is-selected' : ''} ${empty ? 'is-empty' : ''}" aria-pressed="${activeTab === category.id}" aria-disabled="${empty}" onclick="selectActionTab('${category.id}')">${categoryIcon(category.id)}<span>${esc(category.label)}</span><b>${count}</b></button>`;
   }).join('');
   const entries = items.map(original => {
-    const technique = original.copyTechnique ? {...original, copyCostCk: me.observedElementalTechnique?.ckPaid || 0, desc: me.observedElementalTechnique ? `${original.desc} Técnica observada: ${me.observedElementalTechnique.technique.n} (${me.observedElementalTechnique.sourceName}).` : original.desc} : original.hiraishinPrep ? {...original, count: Math.min(me.hiraishinPocket || 0, Math.max(1, Math.floor(Number(G.hiraishinPrepChoice) || 1)))} : original.t === 'clone' ? {...original, count: G.cloneChoice || 1} : original;
+    const technique = original.hiraishinPrep ? {...original, count: Math.min(me.hiraishinPocket || 0, Math.max(1, Math.floor(Number(G.hiraishinPrepChoice) || 1)))} : original.t === 'clone' ? {...original, count: G.cloneChoice || 1} : original;
     G.ui.push(technique);
     const index = G.ui.length - 1;
     const reason = why(me, ai, technique);
@@ -198,11 +198,11 @@ function footer(G, current, me, selectedTechniqueId, logExpanded, soundEnabled) 
     controls.push(`<button type="button" class="footer-control" onclick="togglePause()">${G.paused ? 'Retomar' : 'Pausar'}</button>`);
     controls.push(`<label class="speed-control"><span>Velocidade</span><select onchange="setSpeed(this.value)"><option value="1" ${G.speed === 1 ? 'selected' : ''}>1×</option><option value="2" ${G.speed === 2 ? 'selected' : ''}>2×</option><option value="4" ${G.speed === 4 ? 'selected' : ''}>4×</option></select></label>`);
   }
-  if (!G.over && current === me && me.h && !G.pend && !me.izanamiSkip && !me.hiraishinFollowup && !me.sealFourSymbolsFollowup) controls.push('<button type="button" class="footer-control footer-control--end" onclick="pass()">Encerrar turno</button>');
+  if (!G.over && current === me && me.h && !G.pend && !me.izanamiSkip && !me.hiraishinFollowup) controls.push('<button type="button" class="footer-control footer-control--end" onclick="pass()">Encerrar turno</button>');
   controls.push(`<button type="button" class="footer-control footer-control--sound" aria-pressed="${soundEnabled}" onclick="toggleSound()">Som ${soundEnabled ? 'ligado' : 'desligado'}</button>`);
   controls.push(`<button type="button" class="footer-control footer-control--log" aria-expanded="${logExpanded}" onclick="toggleBattleLog()">${logExpanded ? 'Recolher log' : 'Expandir log'}</button>`);
   if (G.over) controls.push('<button type="button" class="footer-control footer-control--end" onclick="newDuel()">Novo duelo</button>');
-  const status = G.over ? G.msg : G.paused ? 'Partida pausada' : current.h && current.sealFourSymbolsFollowup ? 'Selo de Quatro Símbolos em andamento: use Card Recipiente neste turno' : current.h && current.hiraishinFollowup ? 'Segundo Passo em andamento: escolha um ataque para concluir' : current.h ? 'Sua vez: escolha uma técnica e confirme' : G.cpuMode ? `Vez da CPU · ${current.n}` : `Aguarde · ${current.n}`;
+  const status = G.over ? G.msg : G.paused ? 'Partida pausada' : current.h && current.hiraishinFollowup ? 'Segundo Passo em andamento: escolha um ataque para concluir' : current.h ? 'Sua vez: escolha uma técnica e confirme' : G.cpuMode ? `Vez da CPU · ${current.n}` : `Aguarde · ${current.n}`;
   return `<footer class="battle-footer"><p class="battle-footer__status">${esc(status)}</p><div class="battle-footer__controls">${controls.join('')}</div></footer>`;
 }
 
@@ -212,15 +212,4 @@ export function renderBattleScreen({G, me, ai, current, activeTab, selectedTechn
   const canAct = !G.over && !G.paused && current === me && me.h && !G.pend && !me.izanamiSkip;
   const lastLog = G.log.length ? G.log[G.log.length - 1][1] : 'A luta ainda não começou.';
   const action = canAct ? buildActionPanel({G, me, ai, activeTab, selectedTechniqueId}) : '';
-  const inactiveMessage = !G.over && !G.pend && current === me && me.h && me.izanamiSkip ? `<p class="battle-message">${esc(me.n)} perdeu este turno no loop do Izanami.</p>` : !G.over && !G.pend && !canAct ? `<p class="battle-message">${G.paused ? 'A partida está pausada.' : G.cpuMode ? 'A CPU está resolvendo a luta automaticamente.' : `Aguarde a jogada de ${esc(current.n)}.`}</p>` : '';
-  const result = G.over ? `<section class="result-banner"><span class="panel-eyebrow">FIM DO COMBATE</span><b>${esc(G.msg)}</b></section>` : '';
-const missingStageAssets = [me, ai].some(f => {
-  const asset = BATTLE_ASSETS.characters[f.key];
-  return !asset?.sprite && !asset?.spriteExpected;
-});
-  const groundline = missingStageAssets ? '<div class="battle-arena__groundline"><span>SPRITES ESPECÍFICOS PENDENTES · PLACEHOLDER GENÉRICO EM USO</span></div>' : '';
-  const arena = BATTLE_ASSETS.backgrounds.default;
-  const eventLabel = visualEvent ? visualEvent.kind === 'damage' && visualEvent.amount ? `−${fmt(visualEvent.amount)} HP` : ['blocked', 'evade', 'clone-break'].includes(visualEvent.kind) ? VISUAL_EVENT_LABELS[visualEvent.kind] : visualEvent.label || VISUAL_EVENT_LABELS[visualEvent.kind] || 'AÇÃO' : '';
-  const callout = visualEvent ? `<div class="battle-arena__callout battle-arena__callout--${esc(visualEvent.kind)}" aria-hidden="true"><span>${esc(eventLabel)}</span></div>` : '';
-  return `<main class="battle-screen ${G.over ? 'is-over' : ''} ${G.paused ? 'is-paused' : ''} ${intro ? 'is-entering' : ''}"><header class="battle-header">${fighterHud(me, 'left', current, G)}<section class="round-display" aria-label="Estado do combate"><span class="round-display__brand"><i aria-hidden="true">忍</i>DUELO SHINOBI</span><span class="panel-eyebrow">RODADA</span><h1>${G.round}</h1><span class="round-display__mode">DUELO 1 × 1</span><span class="turn-badge ${current === me && me.h ? 'turn-badge--player' : ''}"><i></i>${turnText}</span></section>${fighterHud(ai, 'right', current, G)}</header><p class="orientation-hint">Para uma visão mais ampla, gire o dispositivo. Os painéis também continuam disponíveis nesta orientação.</p><section class="battle-arena" aria-label="Campo de batalha"><img class="battle-arena__background" src="${esc(arena)}" alt="" fetchpriority="high" onerror="this.remove()"><div class="battle-arena__veil"></div><div class="battle-arena__topline"><span>ARENA PROVISÓRIA</span><span>${G.over ? 'RESULTADO' : G.paused ? 'PAUSADO' : esc(lastLog)}</span></div><div class="battle-arena__fighters">${stageFighter(me, 'left', current, G, visualEvent)}<span class="arena-versus" aria-hidden="true">VS</span>${stageFighter(ai, 'right', current, G, visualEvent)}</div>${callout}${groundline}</section><section class="battle-panels"><aside class="combat-panel status-panel"><header class="combat-panel__heading"><div><span class="panel-eyebrow">INFORMAÇÕES DA LUTA</span><h2>Estados e passivas</h2></div><span class="panel-side-label">2 COMBATENTES</span></header><div class="status-panel__content">${fighterStatus(me, 'left')}${fighterStatus(ai, 'right')}</div></aside><section class="action-panel-wrap">${action || inactiveMessage || result}</section>${logPanel(G, logExpanded)}</section>${footer(G, current, me, selectedTechniqueId, logExpanded, soundEnabled)}</main>`;
-}
+  const inactiveMess
