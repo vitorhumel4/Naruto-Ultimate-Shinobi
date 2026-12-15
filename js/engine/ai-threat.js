@@ -1,31 +1,28 @@
 import {CH} from '../data/characters.js';
 import {MOD,SUS} from '../data/shared/modes.js';
 import {aiLevelFor} from '../data/ai-levels.js';
-import {S,val,why,defOf,kunaiMult} from './rules.js';
-import {estimateDamage,escOpts} from './combat.js';
+import {S,why,defOf} from './rules.js';
+import {attackPowerAgainst,estimateDamage,escOpts} from './combat.js';
 
 const clamp=(n,min=0,max=100)=>Math.max(min,Math.min(max,n));
 const pct=(fighter,key)=>fighter?.mx?.[key]>0?clamp(fighter.cur[key]/fighter.mx[key],0,1):0;
 const bandFor=score=>score<25?'Baixa':score<50?'Média':score<75?'Alta':'Crítica';
-
-function attackPower(attacker,technique) {
-  const base=(Number(val(technique.atk,attacker))||0)+(technique.fis?attacker.mx.atk:0)+
-    (technique.kunaiBonus&&attacker.on.kunai?technique.kunaiBonus:0);
-  return Math.round(base*kunaiMult(attacker,technique));
-}
 
 function availableThreats(attacker,defender,quality) {
   const techniques=CH[attacker.key].T.filter(t=>
     (t.t==='atk'||t.t==='disc')&&!why({...attacker,atk:0,genjutsuUsed:0},defender,t));
   const threats=[];
   for(const technique of techniques) {
-    const power=attackPower(attacker,technique);
+    const power=attackPowerAgainst(attacker,defender,technique);
     const rawDamage=estimateDamage(defender,power,technique);
     const escapes=escOpts(attacker,defender,technique);
-    const responseKinds=new Set(['escape','defense','guard','block','yata','yata-activate','mega-roar-block','genjutsu-escape','genjutsu-kai','genjutsu-kai-exact']);
+    const responseKinds=new Set(['escape','hiraishin','defense','guard','block','yata','yata-activate','mega-roar-block','genjutsu-escape','genjutsu-kai','genjutsu-kai-exact','common-kai-escape']);
     const usable=escapes.filter(option=>responseKinds.has(option.kind));
     const avoidChance=usable.length?Math.min(0.82,(0.22+0.15*(usable.length-1))*quality):0;
-    const controlValue=technique.genjutsu
+    const controlValue=(technique.sealFourSymbolsStart||technique.sealFourSymbolsFinish)&&
+      !(technique.sealFourSymbolsStart&&defender.cloneCount)
+      ? defender.cur.hp
+      : technique.genjutsu
       ? Math.min(defender.mx.hp*0.45,(technique.controlDamage||0)*(technique.controlledTurns||0)+
         defender.mx.hp*((technique.controlledTurns||0)?0.18:(technique.vulnerableTurns?0.15:0.08)))
       : 0;

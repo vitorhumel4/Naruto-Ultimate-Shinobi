@@ -90,6 +90,32 @@ try {
   }
 
   {
+    const [naruto,minato]=duel('naruto','minato-hokage',3);
+    const start=CH['minato-hokage'].T.find(t=>t.id==='fourSymbolsSeal');
+    const finish=CH['minato-hokage'].T.find(t=>t.id==='fourSymbolsVessel');
+    minato.sealFourSymbolsFollowup=true;
+    const threat=assessThreat(naruto,minato,AI_LEVELS[3]);
+    assert(threat.damageInOneTurn>=naruto.cur.hp,'o avaliador deve reconhecer que Card Recipiente pode encerrar a luta');
+    assert.equal(threat.escapeOptions,0,'o Card Recipiente não admite uma segunda resposta de fuga');
+    const ranked=rankAiAttacks(minato,naruto,CH['minato-hokage'].T,threat);
+    assert.equal(ranked[0]?.[0].id,finish.id,'a IA deve priorizar Card Recipiente como ação obrigatória no mesmo turno');
+    assert.match(why(minato,naruto,start),/Card Recipiente/,'a IA não pode recomeçar o contato enquanto deve concluir o Selo');
+  }
+
+  {
+    const originalNarutoTechniques=CH.naruto.T;
+    try {
+      CH.naruto.T=[{id:'hiraishinThreatTest',n:'Golpe de teste',t:'atk',atk:200000,tg:15,esc:[]}];
+      const [minato,naruto]=duel('minato-hokage','naruto',3);
+      minato.hiraishinTerrain=1;minato.mx.def=0;
+      const withHiraishin=assessThreat(minato,naruto,AI_LEVELS[3]);
+      minato.hiraishinTerrain=0;
+      const withoutHiraishin=assessThreat(minato,naruto,AI_LEVELS[3]);
+      assert.equal(withHiraishin.escapeOptions,withoutHiraishin.escapeOptions+1,'o estimador reconhece Hiraishin defensivo como resposta ao contato');
+    } finally {CH.naruto.T=originalNarutoTechniques}
+  }
+
+  {
     resetAdaptiveStateForTest(1);
     assert.equal(beginAdaptiveRun(1,true).level,1,'adaptativo inicia no nível Médio escolhido');
     const [player,bot]=duel('naruto','sasuke',1);

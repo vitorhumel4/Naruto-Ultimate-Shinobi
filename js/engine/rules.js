@@ -28,7 +28,7 @@ export function hasNature(f,nature){return CH[f.key].T.some(t=>t.id!==`rockDome`
 export const upOf=t=>t.up||(t.t=='mode'&&MOD[t.id]?.up)||(t.t=='flag'&&FLAG[t.id]?.up)||(t.t=='sus'&&SUS[t.s]?.up)||null;
 export const escList=(f,t)=>f.on.rastro&&f.key=='shisui'&&t.t=='atk'&&t.fis&&t.esc.length?['v4']:t.esc||[];
 export const cst=(f,t,k)=>{const ch=CH[f.key];let v=(t[k]||0)*(t.t=='clone'?(t.count||1):1);
- if(k=='ck'){let m=1;if(ch.sealDiscount&&t.seal)m-=ch.sealDiscount;if(ch.ckEff&&(t.genjutsu||t.ocular||t.mg))m-=ch.ckEff;if(ch.ironWill&&f.cur.hp<f.mx.hp*.4)m-=ch.ironWill;v*=Math.max(.2,m)}
+ if(k=='ck'){let m=1;if(ch.sealDiscount&&(t.seal||t.sealDiscountEligible))m-=ch.sealDiscount;if(ch.ckEff&&(t.genjutsu||t.ocular||t.mg))m-=ch.ckEff;if(ch.ironWill&&f.cur.hp<f.mx.hp*.4)m-=ch.ironWill;v*=Math.max(.2,m)}
  return Math.round(v)};
 export const cooldownOf=t=>t.cd??({S:1,SS:2,SSS:3}[t.rk]||0);
 export const banEligible=t=>!['mode','equip','sus','koto','massacre'].includes(t.t)&&!t.sensor&&!t.sensorLevel&&!t.ocular&&!t.dojutsu&&!t.armament&&!t.weapon;
@@ -46,7 +46,8 @@ function hasListedEscapeNow(attacker,target,t){
   if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(target.key=='shisui'?1:0);if(velOf(target)>=need&&(!t.requiresSensorForEscape||canSense(target,t.escapeSensorLevel||1)))return true}
   if(e=='air'&&target.position=='air')return true;
  }
-	 if((t.tg>=10||t.allowCloseKawarimi)&&(target.use.kaw||0)<5&&target.cur.ck>500)return true;
+		 if((t.tg>=10||t.allowCloseKawarimi)&&(target.use.kaw||0)<5&&target.cur.ck>500)return true;
+ if(t.commonKaiEscape&&CH[target.key].T.some(q=>q.genjutsuKai)&&target.cur.ck>=t.ck)return true;
  if(t.requiresSensorForEscape&&canSense(target,t.escapeSensorLevel||1)&&velOf(target)>=(t.escapeSpeed||1))return true;
  if(!t.ignoreExternal&&CH[target.key].T.some(q=>q.persistentDefense&&q.defenseLayer=='external'&&target.on[q.id]&&(q.guardDef||0)>=power))return true;
  if(target.sus&&SUS[target.sus].d>=power)return true;
@@ -56,10 +57,15 @@ export function loseEye(f,side,mangPower=false){if(!['left','right'].includes(si
 export function why(f,o,t){
  if(f.bannedTechniqueId&&f.bannedTechniqueId==t.id)return'Banida por “A fraqueza do seu jutsu... Sou eu!”';
  if(f.izanamiSkip)return'Este turno foi perdido no loop do Izanami';
- if(t.humanOnly&&o&&(o.human===false||t.immuneKeys?.includes(o.key)))return'Izanami só afeta humanos; Kabuto e Zetsu são imunes';
- if(f.hiraishinFollowup&&(t.t!=='atk'||t.genjutsu||t.supplementary||t.hiraishinStep))return'Escolha um ataque para concluir o Segundo Passo';
- if(t.hiraishinStep){if(!f.key.startsWith('minato'))return'Só Minato pode usar o Segundo Passo';if((f.hiraishinPocket||0)<=0)return'Requer uma Kunai Hiraishin no bolso';if(f.hiraishinFollowup)return'O Segundo Passo já está em andamento';if(f.atk)return'Já atacou neste turno';if(!CH[f.key].T.some(q=>q.t==='atk'&&!q.genjutsu&&!q.supplementary&&!q.hiraishinStep&&!why(f,o,q)))return'Requer ao menos um ataque disponível para concluir o Segundo Passo'}
- if(t.hiraishinTransport){if(!f.key.startsWith('minato'))return'Só Minato pode usar esta técnica';const slot=S.G?.P?.indexOf(f)??-1;if(!o?.hiraishinMarkedBy?.[slot])return'Requer o oponente marcado pelo Hiraishin';if(f.hiraishinRangeAdvantage)return'Minato já está junto ao alvo marcado'}
+	 if(t.humanOnly&&o&&(o.human===false||t.immuneKeys?.includes(o.key)))return'Izanami só afeta humanos; Kabuto e Zetsu são imunes';
+	 if(t.nailsParalysis&&o?.nailsImmunityTurns>0)return`Alvo imune à Paralisia dos Pregos por ${o.nailsImmunityTurns} turno(s)`;
+	 if(f.hiraishinFollowup&&(t.t!=='atk'||t.genjutsu||t.supplementary||t.hiraishinStep))return'Escolha um ataque para concluir o Segundo Passo';
+	 if(t.sealFourSymbolsStart&&f.hiraishinFollowup)return'Conclua o Segundo Passo antes de iniciar o Selo de Quatro Símbolos';
+	 if(f.sealFourSymbolsFollowup&&!t.sealFourSymbolsFinish)return'Use o Card Recipiente agora para concluir o Selo de Quatro Símbolos';
+	 if(t.sealFourSymbolsFinish&&!f.sealFourSymbolsFollowup)return'Requer contato bem-sucedido com o Card Selamento';
+	 if(t.sealFourSymbolsStart){if(f.atk)return'Já atacou neste turno';const finish=CH[f.key].T.find(q=>q.sealFourSymbolsFinish);if(finish&&f.cur.ag<=cst(f,finish,'ag'))return'Requer AG acima de 1.000 para concluir o Card Recipiente'}
+	 if(t.hiraishinStep){if(!f.key.startsWith('minato'))return'Só Minato pode usar o Segundo Passo';if((f.hiraishinPocket||0)<=0)return'Requer uma Kunai Hiraishin no bolso';if(f.hiraishinFollowup)return'O Segundo Passo já está em andamento';if(f.atk)return'Já atacou neste turno';if(!CH[f.key].T.some(q=>q.t==='atk'&&!q.genjutsu&&!q.supplementary&&!q.hiraishinStep&&!why(f,o,q)))return'Requer ao menos um ataque disponível para concluir o Segundo Passo'}
+	 if(t.hiraishinTransport){if(!f.key.startsWith('minato'))return'Só Minato pode usar esta técnica';const slot=S.G?.P?.indexOf(f)??-1;if(!o?.hiraishinMarkedBy?.[slot])return'Requer o oponente marcado pelo Hiraishin';if(f.hiraishinRangeAdvantage)return'Minato já está junto ao alvo marcado'}
  if(t.hiraishinPrep){if(!f.key.startsWith('minato'))return'Só Minato pode preparar kunai do Hiraishin';if((f.hiraishinTerrain||0)>0)return'Já há kunai preparadas no campo';if((f.hiraishinPocket||0)<=0)return'Não há kunai do Hiraishin disponíveis no bolso';if(t.count>(f.hiraishinPocket||0))return`Só há ${f.hiraishinPocket} kunai do Hiraishin no bolso`;if((f.hiraishinUses||0)>=6)return'Limite de 6 usos do Hiraishin atingido'}
  if(t.t=='flag'&&(t.ocular||t.sensorLevel)&&f.on[t.id]&&!t.sensorPulse)return'';
  if(f.immobilizedThisTurn&&!t.instant&&!t.noSeals)return'Imobilizado: só pode usar técnica instantânea ou sem selos';
@@ -72,12 +78,12 @@ export function why(f,o,t){
  if(t.t=='clone'&&f.cloneCount+(t.count||1)>f.cloneLimit)return`Limite: ${f.cloneLimit} Clones das Sombras`;
  if(t.t=='clone'&&f.cur.ck<=cst(f,t,'ck'))return'Falta CK';
  if(t.t=='massacre'&&(!o.cloneCount||o.cloneDef>5000))return o.cloneCount?'Massacre não dissipa clones com DEF acima de 5.000':'Não há clones para dissipar';
- if(t.t!='atk'&&t.t!='disc'&&t.t!='clone'&&f.on[t.id]&&t.t!='sus'&&!t.grp&&!t.persistentDefense&&!t.hiraishinPrep&&!t.sensorPulse)return'Já ativo';
- if(t.genjutsu&&f.genjutsuUsed)return'Já usou um Genjutsu neste turno';
- if((t.t=='atk'||t.t=='disc')&&!t.genjutsu&&!t.supplementary&&f.atk)return'Já atacou neste turno';
- if((t.t=='atk'||t.t=='disc')&&f.koto)return'Controlado pelo Koto';
- if(f.cd[t.id]>0)return'Recarga: '+f.cd[t.id]+' rodada(s)';
- if(t.max&&(f.use[t.id]||0)>=t.max)return'Limite de usos';
+	 if(t.t!='atk'&&t.t!='disc'&&t.t!='clone'&&f.on[t.id]&&t.t!='sus'&&!t.grp&&!t.persistentDefense&&!t.hiraishinPrep&&!t.sensorPulse)return'Já ativo';
+	 if(t.genjutsu&&f.genjutsuUsed)return'Já usou um Genjutsu neste turno';
+	 if((t.t=='atk'||t.t=='disc')&&!t.genjutsu&&!t.supplementary&&!t.sealFourSymbolsFinish&&f.atk)return'Já atacou neste turno';
+	 if((t.t=='atk'||t.t=='disc')&&f.koto)return'Controlado pelo Koto';
+	 if(f.cd[t.id]>0)return'Recarga: '+f.cd[t.id]+' rodada(s)';
+	 if(t.max&&(f.use[t.id]||0)>=t.max)return'Limite de usos';
 	 if(t.t=='atk'&&t.needsKunai&&!f.on.kunai)return'Requer Kunai empunhada';
 	 if(t.needsHiraishinKunai&&(f.hiraishinPocket||0)<=0)return'Requer uma Kunai Hiraishin no bolso';
 	 if(f.hiraishinFollowup&&t.t==='atk'&&!t.genjutsu&&!t.supplementary&&!t.hiraishinStep&&f.atk)return'Já atacou neste turno';
@@ -100,6 +106,6 @@ export function chk(){const G=S.G;if(G.over)return 1;
   if(f.cur.hp<=0&&f.key=='shisui'&&!f.eyeSacrificed){f.eyeSacrificed=true;loseEye(f,f.eyes.left?'left':'right',true);log(0,`Auto Sacrifício: ${f.n} remove automaticamente um olho do Mangekyō. No modo 1v1, não há aliado, reviver ou roubar/controlar o olho para simular.`)}
   if(f.cur.hp<=0&&CH[f.key].reanimado){const lt=G.lastTech,fin=lt&&G.lastFrom&&G.lastFrom!==f&&(lt.ilimitado||lt.seal||lt.maxTargets===Infinity);if(!fin){f.cur.hp=1;log(0,`Corpo Reanimado: ${f.n} se regenera; só selamento ou ataque ilimitado pode derrotá-lo.`)}}
   if(f.cur.hp<=0)r='morreu';else if(f.cur.ck<=0)r='desmaiou por exaustão de chakra';else if(f.cur.ag<=0)r='desmaiou por exaustão de agilidade';
-  if(r){G.over=1;G.winnerSlot=G.P.indexOf(o);G.msg=`${o.n} vence! ${f.n} ${r}.`;log(1,G.msg);recordAdaptiveMatch(G,S.SEL);S.render();return 1}
+  if(r){G.over=1;G.winnerSlot=G.P.indexOf(o);const outcome=G.lastTech?.sealFourSymbolsFinish&&G.lastFrom===o?'foi selado':r;G.msg=`${o.n} vence! ${f.n} ${outcome}.`;log(1,G.msg);recordAdaptiveMatch(G,S.SEL);S.render();return 1}
   if(f.key=='sasuke'&&!f.hate&&f.cur.hp<=f.mx.hp*.3){f.hate=1;for(const k in f.cd)f.cd[k]=Math.max(0,f.cd[k]-1);log(0,'Maldição do Ódio: HP em 30%, recargas reduzidas em 1.')}}
  return 0}

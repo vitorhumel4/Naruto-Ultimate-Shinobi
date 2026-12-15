@@ -27,7 +27,9 @@ export function estimateDamage(o,at,t={}){const elements=elementsOf(t),immune=el
 function hiraishinUnavailable(o){return !!(o.mentalControlThisTurn||o.mentalControlTurns>0||o.on.surprised||o.on.koto||o.koto||o.izanamiTrapped)}
 function hiraishinOption(o,t){if(t.clearsHiraishinTerrain||!o.key.startsWith('minato')||!(o.hiraishinTerrain>0)||(o.hiraishinUses||0)>=6||o.cur.ck<=5000||hiraishinUnavailable(o))return null;return{n:'Hiraishin defensivo — teleporte instantâneo',kind:'hiraishin',cost:5000,desc:`Fuga instantânea sem teste de Reação; ${6-(o.hiraishinUses||0)}/6 usos restantes. Exige terreno preparado e que Minato perceba o ataque; não funciona sob incapacitação mental.`}}
 function clearHiraishinTerrain(){for(const f of S.G.P){const count=f.hiraishinTerrain||0;if(count){f.hiraishinTerrain=0;log(0,`${f.n}: técnica de campo inteiro destrói ${count} kunai do Hiraishin ainda preparadas; ${f.hiraishinPocket||0} permanecem no bolso.`)}}}
-export function escOpts(f,o,t){const r=[],a=val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&usesKunai(f,t)?t.kunaiBonus:0),cost=Math.max(1000,Math.round(a*.03)),agc=Math.max(2000,Math.round(a*.03));
+export function attackPowerAgainst(f,o,t={}){const raw=Math.round((val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&usesKunai(f,t)?t.kunaiBonus:0))*kunaiMult(f,t));if(!t.splitDamageWithClones)return raw;const targets=Number.isFinite(t.maxTargets)?Math.max(1,Math.floor(t.maxTargets)):1,clones=Math.max(0,o?.cloneCount||0);if(clones>=targets)return 0;return clones?Math.round(raw/targets):raw}
+export function escOpts(f,o,t){const r=[],a=attackPowerAgainst(f,o,t),cost=Math.max(1000,Math.round(a*.03)),agc=Math.max(2000,Math.round(a*.03)),escapePrerequisitesMet=(!t.escapeRequiresSensor||canSense(o,t.escapeSensorLevel||1,f))&&reactionOf(o)>=(t.escapeMinReaction||0);
+ if(t.sealFourSymbolsFinish)return r;
  const perceived=canPerceive(f,o,t),hiraishin=perceived?hiraishinOption(o,t):null;if(hiraishin)r.push(hiraishin);
  if(o.on.surprised||!perceived)return r;
  const speed=t.speed||1,requiredReaction=speed+(CH[f.key].improvisoPuro&&t.surprise?1:0)+lastStandReact(f),canReact=reactionOf(o)+fieldReflex(o,a)>=requiredReaction;
@@ -39,13 +41,14 @@ export function escOpts(f,o,t){const r=[],a=val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.k
   if(o.on.byakugan&&CH[o.key].T.some(x=>x.id=='byakuganKai')&&o.cur.ck>t.ck+1)r.push({n:'Byakugan no Kai',kind:'genjutsu-kai',cost:t.ck+1,desc:`O Kai precisa superar ${fmt(t.ck)} CK de poder do Genjutsu.`});
   return r;
  }
- if(t.genjutsu){const rank={C:1,B:2,A:3};if(!t.izanami&&(rank[t.rk]||0)<=3&&CH[o.key].T.some(q=>q.genjutsuKai)&&o.cur.ck>=t.ck)r.push({n:'Kai (Genjutsu - Cancelar)',kind:'genjutsu-kai-exact',cost:t.ck,desc:`Cancela Genjutsu até Rank A; custa exatamente ${fmt(t.ck)} CK.`});if(t.izanami||t.susanooDefense)r.push(...defenseOpts(o,f,a,t));return r}
+ if(t.genjutsu){const rank={C:1,B:2,A:3};if(!t.izanami&&rank[t.rk]!==undefined&&CH[o.key].T.some(q=>q.genjutsuKai)&&o.cur.ck>=t.ck)r.push({n:'Kai (Genjutsu - Cancelar)',kind:'genjutsu-kai-exact',cost:t.ck,desc:`Cancela Genjutsu até Rank A; custa exatamente ${fmt(t.ck)} CK.`});if(t.izanami||t.susanooDefense)r.push(...defenseOpts(o,f,a,t));return r}
+	 if(t.commonKaiEscape&&CH[o.key].T.some(q=>q.genjutsuKai)&&o.cur.ck>=t.ck)r.push({n:'Kai comum — evitar Paralisia dos Pregos',kind:'common-kai-escape',cost:t.ck,desc:`Custa ${fmt(t.ck)} CK e evita o ataque dos Pregos.`});
 	 if(t.markHiraishinOnHit&&canSense(o,2)&&reactionOf(o)>=2)r.push({n:'Sensorial nível 2 + Reação 2 — perceber o selo',kind:'hiraishin-sense-escape',desc:'Percebe a tentativa de marcação e evita o ataque antes de o selo ser aplicado.'});
 	 for(const e of escList(f,t)){
-	  if(e=='ev'){if(canReact&&o.cur.ag>agc)r.push({n:'Evasiva',cost:0,ag:agc,kind:'escape'})}
-	  else if(e=='cint'){if(canReact&&t.tg<=15&&o.cur.ck>cost)r.push({n:'Cintilação',cost,kind:'escape'})}
-	  else if(e=='kaw'){if(canReact&&(t.tg>=10||t.allowCloseKawarimi)&&(o.use.kaw||0)<5&&o.cur.ck>500)r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'})}
-  else if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(o.key=='shisui'?1:0);if(canReact&&velOf(o)>=need&&(!t.requiresSensorForEscape||canSense(o,t.escapeSensorLevel||1)))r.push({n:'Velocidade '+e.slice(1),cost:0,kind:'escape'})}
+	  if(e=='ev'){if(escapePrerequisitesMet&&canReact&&o.cur.ag>agc)r.push({n:'Evasiva',cost:0,ag:agc,kind:'escape'})}
+	  else if(e=='cint'){if(escapePrerequisitesMet&&canReact&&t.tg<=15&&o.cur.ck>cost)r.push({n:'Cintilação',cost,kind:'escape'})}
+	  else if(e=='kaw'){if(escapePrerequisitesMet&&canReact&&(t.tg>=10||t.allowCloseKawarimi)&&(o.use.kaw||0)<5&&o.cur.ck>500)r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'})}
+	  else if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(o.key=='shisui'?1:0);if(escapePrerequisitesMet&&canReact&&velOf(o)>=need&&(!t.requiresSensorForEscape||canSense(o,t.escapeSensorLevel||1)))r.push({n:'Velocidade '+e.slice(1),cost:0,kind:'escape'})}
   else if(e=='air'&&o.position=='air')r.push({n:'Voo já ativo',cost:0,kind:'air-escape',desc:'Só funciona contra técnicas que listam explicitamente o voo como escape.'})
  }
  if(t.tg>=10&&(o.use.kaw||0)<5&&o.cur.ck>500&&canReact&&!r.some(x=>x.n=='Kawarimi'))r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'});
@@ -66,18 +69,18 @@ function defenseOpts(o,f,at,t){const r=[],list=CH[o.key].T,speed=t.speed||1,requ
   if(q.id=='yata'&&threat&&t.frontal!==false)r.push({n:'Ativar Espelho de Yata',kind:'yata-activate',tech:q,cost:cst(o,q,'ck')+cst(o,q,'ag'),desc:'Ativação e empunhadura custam CK 20.000 + AG 20.000; anula o golpe frontal.'});
  }
  if(canReact&&o.on.yata&&t.frontal!==false)r.push({n:'Bloquear com Espelho de Yata',kind:'yata',desc:'Anula ataques frontais enquanto o escudo está ativo.'});return r}
-export function attack(f,o,t){const G=S.G;const completesHiraishinStep=!!(f.hiraishinFollowup&&t.t=='atk'&&!t.hiraishinStep);if(completesHiraishinStep){f.hiraishinFollowup=false;log(0,`${f.n} conclui o Segundo Passo com ${t.n}.`)}G.lastTech=t;G.lastFrom=f;markVisualEvent(G,t.genjutsu?'genjutsu':'attack',f,o,t);for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
+export function attack(f,o,t){const G=S.G;if(t.nailsParalysis&&(o.nailsImmunityTurns||0)>0){log(0,`${o.n} está imune à Paralisia dos Pregos; ${t.n} não causa dano nem consome recursos.`);return}const completesHiraishinStep=!!(f.hiraishinFollowup&&t.t=='atk'&&!t.hiraishinStep);if(completesHiraishinStep){f.hiraishinFollowup=false;log(0,`${f.n} conclui o Segundo Passo com ${t.n}.`)}G.lastTech=t;G.lastFrom=f;markVisualEvent(G,t.genjutsu?'genjutsu':'attack',f,o,t);for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
  if(t.consumeHiraishinKunaiOnUse){f.hiraishinPocket=Math.max(0,(f.hiraishinPocket||0)-1);log(0,`${f.n} consome 1 Kunai Hiraishin; ${f.hiraishinPocket} restam no bolso.`)}
  if(t.followupId){f.cd[t.followupId]=Math.max(f.cd[t.followupId]||0,cooldownOf(CH[f.key].T.find(q=>q.id==t.followupId)||{})+1);if(t.consumeClone&&f.cloneCount){f.cloneCount--;log(0,`${f.n} consome 1 Clone das Sombras como executor.`)}}
- const supplementary=!!(t.genjutsu||t.supplementary);if(t.genjutsu)f.genjutsuUsed=1;else if(!supplementary)f.atk=1;
- f.use[t.id]=(f.use[t.id]||0)+1;const cd=cooldownOf(t);if(cd)f.cd[t.id]=cd+1;
- if(t.id=='kunaiThrow')delete f.on.kunai;
- const consumedSide=t.eyeSide||(t.consumesEye==='nextAvailable'?(f.eyes.left?'left':f.eyes.right?'right':null):null);if(t.consumesEye&&consumedSide&&loseEye(f,consumedSide,!!(t.mangPower||t.mg)))log(0,`${f.n} perde os poderes do olho ${consumedSide} durante o restante desta luta.`);
- log(0,`${f.n} usa ${t.n}!${t.chatDesc||t.desc?' — '+(t.chatDesc||t.desc):''}`);
+	 const supplementary=!!(t.genjutsu||t.supplementary);if(t.genjutsu)f.genjutsuUsed=1;else if(!supplementary||t.sealFourSymbolsStart)f.atk=1;
+	 f.use[t.id]=(f.use[t.id]||0)+1;const cd=cooldownOf(t);if(cd)f.cd[t.id]=cd+1;
+	 if(t.id=='kunaiThrow')delete f.on.kunai;
+	 const consumedSide=t.eyeSide||(t.consumesEye==='nextAvailable'?(f.eyes.left?'left':f.eyes.right?'right':null):null);if(t.consumesEye&&consumedSide&&loseEye(f,consumedSide,!!(t.mangPower||t.mg)))log(0,`${f.n} perde os poderes do olho ${consumedSide} durante o restante desta luta.`);
+	 log(0,`${f.n} usa ${t.n}!${t.chatDesc||t.desc?' — '+(t.chatDesc||t.desc):''}`);
  if(t.clearsHiraishinTerrain)clearHiraishinTerrain();
  const end=()=>{S.render();if(supplementary){if(!f.h)S.schedule(()=>{if(!chk()&&S.continueTurn)S.continueTurn()},700);return}S.schedule(()=>{if(!chk())S.endTurn()},700)};
  if(t.t=='disc'){const d=1+Math.floor(Math.random()*8);log(0,`Discurso: rolou ${d} (precisa ≤6).`);if(d<=6){G.over=1;G.winnerSlot=G.P.indexOf(f);G.msg=`${f.n} convenceu ${o.n} e vence por W.O.!`;log(1,G.msg);recordAdaptiveMatch(G,S.SEL);S.render();return}return end()}
- const at=Math.round((val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&usesKunai(f,t)?t.kunaiBonus:0))*kunaiMult(f,t)),opts=escOpts(f,o,t);let clonesResolved=false;
+	 const at=attackPowerAgainst(f,o,t),opts=escOpts(f,o,t);let clonesResolved=false;
  if(!t.genjutsu&&(t.maxTargets||1)>1&&o.cloneCount){const intercepted=Math.min(o.cloneCount,t.maxTargets);o.cloneCount-=intercepted;clonesResolved=true;log(0,`${o.n}: ${intercepted} Clone${intercepted>1?'s':''} das Sombras recebem alvos próprios da técnica e desaparecem. Restam ${o.cloneCount}.`);markVisualEvent(G,'clone-break',f,o,t);if(intercepted>=t.maxTargets){log(0,`${t.n} atingiu somente clones.`);return end()}}
  if(t.genjutsu&&t.maxTargets&&o.cloneCount){const intercepted=Math.min(o.cloneCount,t.maxTargets);o.cloneCount-=intercepted;clonesResolved=true;log(0,`${o.n}: ${intercepted} Clone${intercepted>1?'s':''} das Sombras ${intercepted>1?'recebem':'recebe'} o Genjutsu e desaparecem. Restam ${o.cloneCount}.`);markVisualEvent(G,'clone-break',f,o,t);if(intercepted>=t.maxTargets){log(0,`${t.n} foi interceptada pelos clones.`);return end()}}
  if(t.susanooDefense&&o.sus>=4){log(0,`${o.n} já está protegido pelo Susanoo Corpo Completo; Izanami não o atinge.`);markVisualEvent(G,'blocked',f,o,t);return end()}
@@ -89,6 +92,8 @@ export function attack(f,o,t){const G=S.G;const completesHiraishinStep=!!(f.hira
 	  if(CH[defender.key].crowSub&&!defender.use.crowSub&&t.t=='atk'&&!t.genjutsu&&targets===1&&(t.tg||1)<=5){defender.use.crowSub=1;log(0,`Dispersão em Corvos: ${defender.n} se desfaz em corvos e evita ${t.n} (uma vez por luta).`);markVisualEvent(G,'evade',defender,f,t);return}
 	  if(t.hiraishinStep){f.hiraishinFollowup=true;f.hiraishinRangeAdvantage=true;f.position=defender.position;log(0,`${f.n} surge junto a ${defender.n}; escolha um ataque para concluir o Segundo Passo neste turno.`);markVisualEvent(G,'impact',f,defender,t);return}
 	  if(t.hiraishinSeal){if(applyHiraishinMark(f,defender))markVisualEvent(G,'impact',f,defender,t);return}
+	  if(t.sealFourSymbolsStart){f.sealFourSymbolsFollowup=true;log(0,`${f.n} toca ${defender.n} e ativa o Selo de Quatro Símbolos; use o Card Recipiente agora neste mesmo turno.`);markVisualEvent(G,'impact',f,defender,t);return}
+	  if(t.sealFourSymbolsFinish){f.sealFourSymbolsFollowup=false;defender.cur.hp=0;log(0,`${defender.n} é selado no recipiente pelo Selo de Quatro Símbolos e derrotado${CH[defender.key].reanimado?' apesar do Edo Tensei':''}.`);markVisualEvent(G,'impact',f,defender,t);return}
 	  const attackElements=elementsOf(t),immune=elementalImmunities(defender,t);if(isCompletelyImmune(attackElements,immune)){log(0,`${defender.n} é imune a todas as naturezas elementais de ${t.n}; nenhum componente causa dano.`);markVisualEvent(G,'blocked',f,defender,t);return}
   if(t.blindTurns){defender.on.blinded=t.blindTurns;log(0,`${defender.n} tem a visão/sensoriamento prejudicado por ${t.blindTurns} turnos.`);markVisualEvent(G,'impact',f,defender,t);return}
   if(t.distraction){defender.on.distracted=2;defender.on.surprised=2;log(0,`${defender.n} é distraído e fica vulnerável durante a oportunidade seguinte.`);markVisualEvent(G,'impact',f,defender,t);return}
@@ -108,10 +113,11 @@ export function attack(f,o,t){const G=S.G;const completesHiraishinStep=!!(f.hira
   else log(0,`Sem dano: ATK ${fmt(power)} não supera DEF ${fmt(d)}.`);
   if(hitLanded&&CH[f.key].prideOfProdigy&&f.prideTriggeredTurn!==f.turns){f.prideTriggeredTurn=f.turns;if(Math.random()<.2){const bonus=Math.floor(damageDealt*.25);defender.cur.hp-=bonus;visualDamage+=bonus;log(0,`Orgulho do Prodígio: Sasuke converte seu acerto em ${fmt(bonus)} de dano adicional ao HP (25% do dano mitigado).`)}}
 	  if(hitLanded&&t.markHiraishinOnHit&&applyHiraishinMark(f,defender,true))markVisualEvent(G,'impact',f,defender,t);
-	  if(t.controlledTurns&&(hitLanded||!at)&&defender.cur.hp>0){defender.controlled=Math.max(defender.controlled,t.controlledTurns);if(t.mentalControl)defender.mentalControlTurns=Math.max(defender.mentalControlTurns||0,t.controlledTurns);defender.immobilizedThisTurn=true;defender.controlDamage=t.controlDamage||0;log(0,`${defender.n} fica incapacitado por ${t.controlledTurns} turnos; só poderá usar técnicas instantâneas ou sem selos se a ficha permitir.`)}markVisualEvent(G,hitLanded?'damage':'blocked',f,defender,t,visualDamage);
+  if(t.controlledTurns&&(hitLanded||!at)&&defender.cur.hp>0){defender.controlled=Math.max(defender.controlled,t.controlledTurns);if(t.mentalControl)defender.mentalControlTurns=Math.max(defender.mentalControlTurns||0,t.controlledTurns);defender.immobilizedThisTurn=true;defender.controlDamage=t.controlDamage||0;if(t.nailsParalysis){defender.nailsImmunityTurns=Math.max(defender.nailsImmunityTurns||0,t.paralysisImmunityTurns||0);log(0,`${defender.n} fica imobilizado por ${t.controlledTurns} turno e imune à técnica Paralisia dos Pregos por ${defender.nailsImmunityTurns} turnos.`)}else log(0,`${defender.n} fica incapacitado por ${t.controlledTurns} turnos; só poderá usar técnicas instantâneas ou sem selos se a ficha permitir.`)}markVisualEvent(G,hitLanded?'damage':'blocked',f,defender,t,visualDamage);
  };
  const res=c=>{G.pend=null;let avoided=false;
-  if(c&&(c.kind=='genjutsu-kai'||c.kind=='genjutsu-kai-exact')){o.cur.ck-=c.cost;avoided=true;log(0,`${o.n} escapa com ${c.n}, gastando ${fmt(c.cost)} CK para cancelar o Genjutsu.`)}
+  if(c&&c.kind=='common-kai-escape'){o.cur.ck-=c.cost;avoided=true;log(0,`${o.n} escapa com Kai comum, gastando ${fmt(c.cost)} CK para evitar ${t.n}.`)}
+	  else if(c&&(c.kind=='genjutsu-kai'||c.kind=='genjutsu-kai-exact')){o.cur.ck-=c.cost;avoided=true;log(0,`${o.n} escapa com ${c.n}, gastando ${fmt(c.cost)} CK para cancelar o Genjutsu.`)}
 	  else if(c&&c.kind=='genjutsu-escape'){avoided=true;log(0,`${o.n} evita o Genjutsu pelas condições de escape da ficha.`)}
 	  else if(c&&c.kind=='hiraishin-step-escape'){avoided=true;log(0,`${o.n} percebe o teleporte e interrompe o Segundo Passo com Reação 4 + Velocidade 4.`)}
 	  else if(c&&c.kind=='hiraishin-sense-escape'){avoided=true;log(0,`${o.n} percebe o corte e evita o Selo Hiraishin com sensorial nível 2 + Reação 2.`)}
@@ -131,7 +137,7 @@ export function aiEsc(o,opts,at,t={}){
  const level=aiLevelFor(o),profile=aiProfileFor(o);
  const succeeds=choice=>Math.random()<=level.escapeQuality*(choice?.kind=='hiraishin'?1:level.reactionQuality);
  const loopDefense=opts.find(x=>x.againstIzanami);if(loopDefense)return succeeds()?loopDefense:null;
- const genjutsu=opts.filter(x=>x.kind=='genjutsu-escape'||x.kind=='genjutsu-kai'||x.kind=='genjutsu-kai-exact');
+ const genjutsu=opts.filter(x=>x.kind=='genjutsu-escape'||x.kind=='genjutsu-kai'||x.kind=='genjutsu-kai-exact'||x.kind=='common-kai-escape');
  if(genjutsu.length){const choice=genjutsu.slice().sort((a,b)=>(a.cost||0)-(b.cost||0))[0];return succeeds(choice)?choice:null}
 	 const dmg=t.hiraishinStep?o.mx.hp:estimateDamage(o,at,t);if(!dmg&&!t.genjutsu&&!t.controlledTurns&&!t.vulnerableTurns&&!t.izanami&&!t.distraction)return null;
  const resourcesLow=o.cur.ck<o.mx.ck*.25||o.cur.ag<o.mx.ag*.25;

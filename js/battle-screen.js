@@ -23,6 +23,7 @@ function currentStates(f) {
   if (f.cloneCount) states.push(`Clones das Sombras ×${f.cloneCount}`);
   if (f.hiraishinMarkedBy && Object.values(f.hiraishinMarkedBy).some(Boolean)) states.push('Marcado pelo Selo Hiraishin');
   if (f.hiraishinFollowup) states.push('Segundo Passo · escolha um ataque neste turno');
+  if (f.sealFourSymbolsFollowup) states.push('Selo de Quatro Símbolos · use Card Recipiente agora');
   if (f.hiraishinRangeAdvantage) states.push('Posicionado junto à marca Hiraishin');
   if (f.key.startsWith('minato')) {
     if (f.hiraishinTerrain > 0) states.push(`Terreno Hiraishin · ${f.hiraishinTerrain} kunai`);
@@ -197,11 +198,11 @@ function footer(G, current, me, selectedTechniqueId, logExpanded, soundEnabled) 
     controls.push(`<button type="button" class="footer-control" onclick="togglePause()">${G.paused ? 'Retomar' : 'Pausar'}</button>`);
     controls.push(`<label class="speed-control"><span>Velocidade</span><select onchange="setSpeed(this.value)"><option value="1" ${G.speed === 1 ? 'selected' : ''}>1×</option><option value="2" ${G.speed === 2 ? 'selected' : ''}>2×</option><option value="4" ${G.speed === 4 ? 'selected' : ''}>4×</option></select></label>`);
   }
-  if (!G.over && current === me && me.h && !G.pend && !me.izanamiSkip && !me.hiraishinFollowup) controls.push('<button type="button" class="footer-control footer-control--end" onclick="pass()">Encerrar turno</button>');
+  if (!G.over && current === me && me.h && !G.pend && !me.izanamiSkip && !me.hiraishinFollowup && !me.sealFourSymbolsFollowup) controls.push('<button type="button" class="footer-control footer-control--end" onclick="pass()">Encerrar turno</button>');
   controls.push(`<button type="button" class="footer-control footer-control--sound" aria-pressed="${soundEnabled}" onclick="toggleSound()">Som ${soundEnabled ? 'ligado' : 'desligado'}</button>`);
   controls.push(`<button type="button" class="footer-control footer-control--log" aria-expanded="${logExpanded}" onclick="toggleBattleLog()">${logExpanded ? 'Recolher log' : 'Expandir log'}</button>`);
   if (G.over) controls.push('<button type="button" class="footer-control footer-control--end" onclick="newDuel()">Novo duelo</button>');
-  const status = G.over ? G.msg : G.paused ? 'Partida pausada' : current.h && current.hiraishinFollowup ? 'Segundo Passo em andamento: escolha um ataque para concluir' : current.h ? 'Sua vez: escolha uma técnica e confirme' : G.cpuMode ? `Vez da CPU · ${current.n}` : `Aguarde · ${current.n}`;
+  const status = G.over ? G.msg : G.paused ? 'Partida pausada' : current.h && current.sealFourSymbolsFollowup ? 'Selo de Quatro Símbolos em andamento: use Card Recipiente neste turno' : current.h && current.hiraishinFollowup ? 'Segundo Passo em andamento: escolha um ataque para concluir' : current.h ? 'Sua vez: escolha uma técnica e confirme' : G.cpuMode ? `Vez da CPU · ${current.n}` : `Aguarde · ${current.n}`;
   return `<footer class="battle-footer"><p class="battle-footer__status">${esc(status)}</p><div class="battle-footer__controls">${controls.join('')}</div></footer>`;
 }
 

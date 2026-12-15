@@ -7,6 +7,7 @@ import minato,{minatoVersions} from '../characters/minato.js';
 import {KUNAI_COMMON} from './shared/techniques.js';
 import {ROCK_DOME} from './shared/techniques.js';
 import {elementsOf} from '../engine/elements.js';
+import {BALANCE} from './balance.js';
 export const CH={};
 const sharedIds=new Set(KUNAI_COMMON.map(t=>t.id));
 const zeroTailCoat={id:'mantoZero',n:'Manto de Zero Caudas',rk:'B',t:'mode',ck:5000,grp:1,max:1,desc:'Uma vez por luta; ativa por até 3 turnos de Naruto. Concede +50.000 ATK/DEF/HP/AG/CK (HP atual e máximo aumentam); manutenção de 2.000 CK nos turnos após a ativação. Bloqueia Katon até Rank S e anula névoa até Rank B. Movimentação da Besta com Cauda e o efeito de névoa ainda não têm técnicas/sistema associado neste piloto.'};
@@ -14,3 +15,24 @@ const narutoWaves={...naruto,key:'naruto-waves',n:'Naruto — País das Ondas',s
 const sasukeAcademy={...sasuke,key:'sasuke-academy',n:'Sasuke — Academia',shadowCloneLimit:8,prideOfProdigy:true,surpriseVulnerability:true,st:{atk:4000,def:3500,hp:7000,ag:5500,ck:12000},passives:['Orgulho do Prodígio: uma vez por turno, ao acertar um ataque, 20% de chance de causar dano direto adicional ao HP equivalente a 25% do dano já causado após a mitigação normal.','Irmão do Gênio: ataques marcados como surpresa causam 25% de dano adicional a Sasuke, aplicado após a resolução da defesa.','Limite de 8 Clones das Sombras nesta fase.'],T:[...KUNAI_COMMON,sasuke.T.find(t=>t.id==='gbfSasuke')].filter(Boolean)};
 for(const {key,...c} of [naruto,sasuke,narutoWaves,sasukeAcademy,shisui,itachi,...itachiVersions,minato,...minatoVersions])CH[key]={...c,gender:(['naruto','naruto-waves','sasuke','sasuke-academy','shisui','itachi','minato'].includes(key)||key.startsWith('itachi-')||key.startsWith('minato-'))?'male':c.gender};
 for(const c of Object.values(CH))if(c.T.some(t=>elementsOf(t).includes('earth'))&&!c.T.some(t=>t.id===ROCK_DOME.id))c.T.push(ROCK_DOME);
+for(const [key,c] of Object.entries(CH)){
+ const version=BALANCE.versions[key];
+ c.T=c.T.map(t=>{
+  const overrides={...(BALANCE.sharedTechniques[t.id]||{}),...(version?.techniques?.[t.id]||{})};
+  if(!Object.keys(overrides).length)return t;
+  const balanced={...t,...overrides};
+  if(overrides.esc)balanced.esc=[...overrides.esc];
+  return balanced;
+ });
+ if(version?.character){
+  const {passiveText={},...properties}=version.character;
+  Object.assign(c,properties);
+  if(Object.keys(passiveText).length){
+   c.passives=[...c.passives];
+   for(const [marker,text] of Object.entries(passiveText)){
+    const i=c.passives.findIndex(line=>line.startsWith(marker));
+    if(i>=0)c.passives[i]=text;
+   }
+  }
+ }
+}

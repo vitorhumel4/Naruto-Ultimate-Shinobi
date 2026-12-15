@@ -65,6 +65,13 @@ assert(activations.includes('Preparação de Terreno (Hiraishin)') && activation
 assert(activations.includes('Técnica Sensorial') && activations.includes('CK 1.000'), 'Técnica Sensorial deve aparecer nas ativações com custo correto');
 const minatoOffense = view({activeTab: 'offensive'});
 assert(minatoOffense.includes('Técnica do Clone da Sombra de Shuriken') && minatoOffense.includes('CK 5.000') && minatoOffense.includes('AG 5.000'), 'Clone da Sombra de Shuriken deve aparecer nos ataques ofensivos com custos corretos');
+player.sealFourSymbolsFollowup = true;
+const sealPending = view({activeTab: 'offensive'});
+assert(sealPending.includes('Selo de Quatro Símbolos em andamento: use Card Recipiente neste turno'), 'a tela deve indicar a sequência obrigatória do Selo');
+assert(sealPending.includes('Selo de Quatro Símbolos · use Card Recipiente agora'), 'o painel de estados deve exibir o follow-up pendente');
+assert(!sealPending.includes('Encerrar turno'), 'não deve permitir encerrar o turno antes do Card Recipiente');
+assert(G.ui.some(technique => technique.id === 'fourSymbolsVessel'), 'o Card Recipiente deve permanecer disponível durante a sequência');
+player.sealFourSymbolsFollowup = false;
 const prep = CH.minato.T.find(technique => technique.id === 'hiraishinPrep');
 G.hiraishinPrepChoice = 4;
 const chosenPrep = view({activeTab: 'activations', selectedTechniqueId: prep.id});

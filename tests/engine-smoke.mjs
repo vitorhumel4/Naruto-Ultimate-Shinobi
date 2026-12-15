@@ -4,7 +4,7 @@ import {CH} from '../js/data/characters.js';
 import {S,mk,reactionOf,why,cooldownOf,cst,canSense,canPerceive,hasVisualContact,banEligible,chk,defOf} from '../js/engine/rules.js';
 import {act,setMode,tick,upkeep} from '../js/engine/effects.js';
 import {endTurn,start,nextTurn,schedule,aiTurn,scoreAiAttack,rankAiAttacks,setBattleSpeed,remainingDelay,resolveExhaustionTieBreak} from '../js/engine/battle.js';
-import {attack,escOpts,aiEsc,estimateDamage} from '../js/engine/combat.js';
+import {attack,attackPowerAgainst,escOpts,aiEsc,estimateDamage} from '../js/engine/combat.js';
 import {compareElementalPower,isCompletelyImmune,nonImmuneElements,elementsOf} from '../js/engine/elements.js';
 
 function duel(a='naruto',b='sasuke') {
@@ -24,6 +24,18 @@ for (const key of Object.keys(CH)) {
   if(key!=='itachi-crianca')assert(CH[key].T.some(t=>t.id==='shadowClone'),`${key} precisa da técnica comum shadowClone`);
 }
 assert(!CH['itachi-crianca'].T.some(t=>t.id==='shadowClone'),'Itachi Criança não recebe Clones das Sombras, ausentes da ficha');
+{
+  const child=CH['itachi-crianca'],tech=id=>child.T.find(t=>t.id===id);
+  assert.deepEqual(child.st,{atk:5500,def:3500,hp:7500,ag:7000,ck:14000},'atributos-base de Itachi Criança permanecem intactos');
+  assert.deepEqual([tech('gbf').atk,tech('gbf').ck],[9000,4500]);
+  assert.deepEqual([tech('flor').atk,tech('flor').cd],[6000,2]);
+  assert.equal(tech('kunaiThrow').atk,2500);
+  assert.equal(child.ckEff,.10);assert.equal(child.analyticSight,.05);
+  assert(child.passives.some(x=>x.includes('10% menos CK')));assert(child.passives.some(x=>x.includes('cai 5%')));
+  assert.equal(CH.itachi.T.find(t=>t.id==='gbf').atk,50000,'override de Grande Bola de Fogo não vaza para outras versões');
+  assert.equal(CH.itachi.T.find(t=>t.id==='flor').atk,50000,'override de Flor de Fênix não vaza para outras versões');
+  assert.equal(CH.itachi.T.find(t=>t.id==='kunaiThrow').atk,5000,'override de Kunai não vaza para outras versões');
+}
 
 for (const key of ['sasuke','shisui','itachi'])
   assert(CH[key].T.some(t=>t.id==='genShar'),`${key} precisa do Genjutsu Sharingan comum`);
@@ -715,9 +727,11 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   o.on.hearing=99;assert.equal(canPerceive(p,o),true,'Sensorial auditivo permite perceber ataques mesmo cego');
 }
 {
-  const [p,o]=duel('itachi','sasuke'),mg=CH.itachi.T.find(t=>t.id==='tsukuyomi');
+  const [p,o]=duel('itachi','itachi'),mg=CH.itachi.T.find(t=>t.id==='tsukuyomi');
   assert.equal(cst(p,mg,'hp'),mg.hp,'a passiva Fardo do Irmão foi removida; o custo de HP segue a técnica');
   assert.equal(cst(p,{hp:20000},'hp'),20000,'técnica sem marca Mangekyō não tem custo de HP dobrado');
+  assert(o.cur.ck>=mg.ck&&CH[o.key].T.some(t=>t.genjutsuKai));
+  assert(!escOpts(p,o,mg).some(x=>x.kind==='genjutsu-kai-exact'),'Kai comum não cancela Tsukuyomi Rank SS');
   o.cloneCount=2;o.cloneDef=5000;
   const massacre=CH.itachi.T.find(t=>t.id==='massacre');
   assert.equal(why(p,o,massacre),'');act(p,massacre,o);
@@ -817,7 +831,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   for(const key of ['minato-jonnin','minato-hokage','minato'])assert(!has(key,'sensorTerrestre'),`${key} não deve possuir Sensoriamento Terrestre`);
 
   const shuriken=CH['minato-jonnin'].T.find(t=>t.id==='shadowShurikenClone');
-  assert.equal(shuriken.rk,'A');assert.equal(shuriken.atk,150000);assert.equal(shuriken.ag,5000);assert.equal(shuriken.ck,5000);assert.equal(shuriken.maxTargets,25);assert.equal(shuriken.cd,1);assert.deepEqual(shuriken.esc,['air']);
+  assert.equal(shuriken.rk,'A');assert.equal(shuriken.atk,150000);assert.equal(shuriken.ag,5000);assert.equal(shuriken.ck,5000);assert.equal(shuriken.maxTargets,25);assert.equal(shuriken.cd,1);assert.deepEqual(shuriken.esc,['air','cint']);
   const [minato,target]=duel('minato-jonnin','naruto');minato.turns=2;target.baseReaction=0;target.mx.def=1000;
   const hp=target.cur.hp,ck=minato.cur.ck,ag=minato.cur.ag;
   attack(minato,target,shuriken);
@@ -935,6 +949,54 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [hokage,target]=duel('minato-hokage','naruto');assert.equal(cst(hokage,CH['minato-hokage'].T.find(t=>t.id==='hiraishinSeal'),'ck'),800,'Legado reduz 20% do custo CK do selo');
 }
 {
+  const phases=['minato-hokage','minato-guerra','minato','minato-full'];
+  for(const key of phases)assert(CH[key].T.some(t=>t.id==='rasenganSerial'),`${key} deve ter Rajada Rasengan`);
+  assert(!CH['minato-jonnin'].T.some(t=>t.id==='rasenganSerial'),'Jōnin não recebe Rajada Rasengan');
+  const t=CH['minato-hokage'].T.find(x=>x.id==='rasenganSerial');
+  assert.equal(t.rk,'S');assert.equal(t.atk,100000);assert.equal(t.ck,5000);assert.equal(t.maxTargets,2);assert.deepEqual(t.esc,['cint','v2']);
+  const [solo,target]=duel('minato-hokage','naruto');solo.turns=2;target.h=true;target.mx.def=0;
+  const soloHp=target.cur.hp,soloCk=solo.cur.ck;assert.equal(attackPowerAgainst(solo,target,t),100000);
+  attack(solo,target,t);S.G.pend?.cb(null);assert.equal(target.cur.hp,soloHp-100000,'sem clone, os dois Rasengan acertam o mesmo alvo');assert.equal(solo.cur.ck,soloCk-5000);
+  const [split,oneClone]=duel('minato-hokage','naruto');split.turns=2;oneClone.h=true;oneClone.mx.def=0;oneClone.cloneCount=1;
+  const splitHp=oneClone.cur.hp;assert.equal(attackPowerAgainst(split,oneClone,t),50000,'um clone divide a potência ao meio entre clone e alvo real');
+  attack(split,oneClone,t);S.G.pend?.cb(null);assert.equal(oneClone.cloneCount,0);assert.equal(oneClone.cur.hp,splitHp-50000,'o clone intercepta um Rasengan e o alvo real recebe o outro');
+  const [both,twoClones]=duel('minato-hokage','naruto');both.turns=2;twoClones.h=true;twoClones.cloneCount=2;
+  const clonesHp=twoClones.cur.hp;assert.equal(attackPowerAgainst(both,twoClones,t),0,'dois clones interceptam ambos os Rasengan');
+  attack(both,twoClones,t);assert.equal(twoClones.cloneCount,0);assert.equal(twoClones.cur.hp,clonesHp,'dois clones absorvem os dois alvos sem dano ao original');
+}
+{
+  const phases=['minato-hokage','minato-guerra','minato','minato-full'];
+  for(const key of phases){assert(CH[key].T.some(t=>t.id==='fourSymbolsSeal'),`${key} deve ter Card Selamento`);assert(CH[key].T.some(t=>t.id==='fourSymbolsVessel'),`${key} deve ter Card Recipiente`)}
+  assert(!CH['minato-jonnin'].T.some(t=>['fourSymbolsSeal','fourSymbolsVessel'].includes(t.id)),'Jōnin não recebe o Selo de Quatro Símbolos');
+  const first=CH['minato-hokage'].T.find(t=>t.id==='fourSymbolsSeal'),finish=CH['minato-hokage'].T.find(t=>t.id==='fourSymbolsVessel');
+  assert.equal(first.rk,'SSS');assert.equal(first.ck,20000);assert.equal(finish.rk,'SSS');assert.equal(finish.ag,1000);assert.equal(first.seal,undefined,'o card inicial não conta como selamento consumado contra Edo');assert.equal(cst(mk('minato-hokage',true,0),first,'ck'),16000,'Legado reduz o CK do Card Selamento em 20%');
+	 const [turnOne,targetOne]=duel('minato-hokage','minato');turnOne.turns=1;assert.match(why(turnOne,targetOne,first),/Trapaça no 1º turno/,'o Card Selamento é proibido no primeiro turno');assert.match(why(turnOne,targetOne,finish),/contato bem-sucedido/,'o recipiente não pode ser usado sem contato');
+	 const [alreadyAttacked,priorTarget]=duel('minato-hokage','minato');alreadyAttacked.atk=1;assert.match(why(alreadyAttacked,priorTarget,first),/Já atacou neste turno/,'não inicia o Selo depois de consumir a ação de ataque');
+	 const [lowAgMinato,lowAgTarget]=duel('minato-hokage','minato');lowAgMinato.cur.ag=1000;assert.match(why(lowAgMinato,lowAgTarget,first),/AG acima de 1.000/,'não permite iniciar a sequência sem recursos para o Card Recipiente');
+
+  const [attacker,target]=duel('minato-hokage','minato');target.baseReaction=2;
+  const noSensor=escOpts(attacker,target,first);assert(!noSensor.some(x=>['Evasiva','Kawarimi','Velocidade 1'].includes(x.n)),'Reação 2 sem Sensorial não libera as fugas do Selo');
+  target.on.sensorMinato=99;assert(canSense(target,1,attacker));assert.equal(reactionOf(target),2);
+  const sensorEscapes=escOpts(attacker,target,first);for(const name of ['Evasiva','Kawarimi','Velocidade 1'])assert(sensorEscapes.some(x=>x.n===name),`${name} exige e aparece com Sensorial e Reação 2`);
+  const originalNarutoTechniques=CH.naruto.T;const weakSensor={id:'testSensorLevel1',sensor:true,sensorLevel:1};CH.naruto.T=[...originalNarutoTechniques,weakSensor];
+  try{const [lowAttacker,lowReaction]=duel('minato-hokage','naruto');lowReaction.on.testSensorLevel1=99;lowReaction.baseReaction=1;assert(canSense(lowReaction,1,lowAttacker));assert.equal(reactionOf(lowReaction),1);assert(!escOpts(lowAttacker,lowReaction,first).some(x=>['Evasiva','Kawarimi','Velocidade 1'].includes(x.n)),'Sensorial sem Reação mínima 2 não libera as fugas');}
+  finally{CH.naruto.T=originalNarutoTechniques}
+
+  const [hiraishinAttacker,hiraishinTarget]=duel('minato-hokage','minato');hiraishinTarget.h=true;hiraishinTarget.hiraishinTerrain=1;
+  const teleport=escOpts(hiraishinAttacker,hiraishinTarget,first).find(x=>x.kind==='hiraishin');assert(teleport,'Hiraishin defensivo permanece como fuga adicional ao contato');
+  attack(hiraishinAttacker,hiraishinTarget,first);S.G.pend.cb(teleport);assert(!hiraishinAttacker.sealFourSymbolsFollowup);assert.equal(hiraishinTarget.hiraishinUses,1,'Hiraishin evita o contato e encerra a tentativa');
+
+  const [escapedMinato,escapedTarget]=duel('minato-hokage','minato');escapedTarget.h=true;escapedTarget.on.sensorMinato=99;const beforeEscapeHp=escapedTarget.cur.hp,beforeEscapeCk=escapedMinato.cur.ck;
+  attack(escapedMinato,escapedTarget,first);const speedEscape=S.G.pend.opts.find(x=>x.n==='Velocidade 1');assert(speedEscape);S.G.pend.cb(speedEscape);
+	 assert(!escapedMinato.sealFourSymbolsFollowup,'qualquer fuga cancela toda a sequência');assert.equal(escapedMinato.atk,1,'a tentativa de contato consome a ação de ataque mesmo se o alvo escapar');assert.equal(escapedTarget.cur.hp,beforeEscapeHp);assert.equal(escapedMinato.cur.ck,beforeEscapeCk-cst(escapedMinato,first,'ck'),'o custo do card inicial é pago mesmo quando o contato falha');
+
+  const [minato,edo]=duel('minato-hokage','minato-guerra');minato.turns=2;const ck=minato.cur.ck,ag=minato.cur.ag,edoHp=edo.cur.hp;
+	 assert.equal(why(minato,edo,first),'');attack(minato,edo,first);assert(minato.sealFourSymbolsFollowup,'contato bem-sucedido exige o segundo card');assert.equal(minato.atk,1,'o Card Selamento consome a ação de ataque');assert.equal(why(minato,edo,finish),'','o Card Recipiente conclui a sequência mesmo com a ação marcada como usada');assert.match(why(minato,edo,first),/Card Recipiente/,'nenhuma ação pode interromper o follow-up obrigatório');assert.equal(minato.cur.ck,ck-16000);assert.equal(edo.cur.hp,edoHp);
+  attack(minato,edo,finish);assert(!minato.sealFourSymbolsFollowup);assert.equal(edo.cur.hp,0,'Card Recipiente sela e derrota o Edo');assert.equal(minato.cur.ag,ag-1000);assert.equal(S.G.lastTech,finish,'o Card Recipiente é o selo registrado para derrotar Edo');assert.equal(chk(),1);assert.match(S.G.msg,/foi selado/);
+
+  const [cloneBreaker,cloneTarget]=duel('minato-hokage','naruto');cloneTarget.cloneCount=1;const cloneHp=cloneTarget.cur.hp;attack(cloneBreaker,cloneTarget,first);assert.equal(cloneTarget.cloneCount,0);assert.equal(cloneTarget.cur.hp,cloneHp);assert(!cloneBreaker.sealFourSymbolsFollowup,'clone intercepta o contato e impede o Card Recipiente');
+}
+{
   const [p,o]=duel('minato','naruto'),pill=CH.minato.T.find(t=>t.id==='bloodPill');
   p.cur.hp=p.mx.hp-5000;p.cur.ag=p.mx.ag-3000;act(p,pill,o);
   assert.equal(p.cur.hp,p.mx.hp);assert.equal(p.cur.ag,p.mx.ag);
@@ -1042,10 +1104,52 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   target.atk=0;act(target,dome,attacker);const hp2=target.cur.hp;target.h=true;attack(attacker,target,{id:'breakDome2',n:'Golpe 50k',t:'atk',atk:50000,speed:1,esc:[]});if(S.G.pend)S.G.pend.cb(null);assert.equal(target.cur.hp,hp2-50000,'após romper a cúpula, o golpe é comparado com a DEF corporal');
 }
 {
-  const [p,o]=duel('itachi','itachi'),nails=CH.itachi.T.find(t=>t.id==='nails');p.turns=1;o.use.kaw=5;
+  const [p,o]=duel('minato','naruto'),cut=CH.minato.T.find(t=>t.id==='flyingRaijinCut'),clone=CH.minato.T.find(t=>t.id==='shadowShurikenClone');
+  p.turns=1;
+  assert.equal(why(p,o,cut),'Trapaça no 1º turno','Corte do Raijin Voador é trap e não pode ser usado no primeiro turno');
+  assert.deepEqual(clone.esc,['air','cint'],'Clone da Sombra de Shuriken mantém voo e acrescenta Cintilação');
+  assert(escOpts(p,o,clone).some(x=>x.kind==='escape'&&x.n==='Cintilação'),'Cintilação é oferecida como fuga do Clone da Sombra de Shuriken');
+}
+{
+  const [p,o]=duel('itachi','itachi'),nails=CH.itachi.T.find(t=>t.id==='nails');p.turns=1;o.use.kaw=5;o.cur.ck=5000;
+  assert.deepEqual([nails.atk,nails.ck,nails.controlledTurns,nails.cd],[30000,7000,1,2]);
+  assert(nails.supplementary&&nails.requiresSensorForEscape&&nails.escapeSpeed===1,'mantém a fuga sensorial/velocidade e a natureza suplementar');
   assert.match(why(p,o,nails),/Trapaca|Trapaça/,'Paralisia dos Pregos não pode ser usada no primeiro turno sem fuga adequada');
+  o.cur.ck=o.mx.ck;
+  assert.equal(why(p,o,nails),'','Kai comum disponível conta como fuga para a regra de trap');
+  assert(escOpts(p,o,nails).some(x=>x.kind==='common-kai-escape'),'Kai comum aparece como escape da Paralisia dos Pregos');
+  o.cur.ck=5000;
   o.eyesClosed=true;act(o,CH.itachi.T.find(t=>t.id==='hearing'),p);assert.equal(why(p,o,nails),'','Sensorial próprio + velocidade I permitem a fuga já no primeiro turno');
   assert(escOpts(p,o,nails).some(x=>x.kind==='escape'&&x.n==='Velocidade 1'));
+}
+{
+  const [p,o]=duel('itachi','itachi'),nails=CH.itachi.T.find(t=>t.id==='nails');p.turns=2;o.h=true;o.use.kaw=5;
+  const hp=o.cur.hp,ck=o.cur.ck;
+  attack(p,o,nails);
+  const kai=S.G.pend?.opts.find(x=>x.kind==='common-kai-escape');assert(kai,'Kai comum pode ser escolhido como reação');
+  S.G.pend.cb(kai);
+  assert.equal(o.cur.hp,hp,'Kai evita o dano e a imobilização dos Pregos');
+  assert.equal(o.cur.ck,ck-nails.ck,'Kai paga o CK correspondente ao custo dos Pregos');
+  assert.equal(o.controlled,0);
+}
+{
+  const [p,o]=duel('itachi','itachi'),nails=CH.itachi.T.find(t=>t.id==='nails');p.turns=2;o.use.kaw=5;o.cur.ck=6000;o.cur.hp=200000;
+  attack(p,o,nails);
+  assert.equal(o.controlled,1,'fora da imunidade, Pregos paralisam por um turno');
+  assert.equal(o.nailsImmunityTurns,2,'acerto bem-sucedido concede dois turnos de imunidade');
+  assert.equal(p.cd.nails,3,'recarga 2 usa a contagem interna do motor para dois turnos completos');
+  const immuneHp=o.cur.hp,attackerCk=p.cur.ck;p.cd.nails=0;
+  assert.match(why(p,o,nails),/imune à Paralisia dos Pregos/,'a imunidade bloqueia a técnica durante o período');
+  attack(p,o,nails);
+  assert.equal(o.cur.hp,immuneHp,'a imunidade integral evita dano e novo controle');
+  assert.equal(p.cur.ck,attackerCk,'a tentativa contra alvo imune não consome CK');
+  assert.equal(p.use.nails,1,'a tentativa contra alvo imune não consome uso nem recarga');
+}
+{
+  const [p,o]=duel('itachi','itachi');S.G.order=[1,0];S.G.i=0;o.nailsImmunityTurns=2;
+  endTurn();assert.equal(o.nailsImmunityTurns,1,'o primeiro turno do alvo consome uma rodada de imunidade');
+  endTurn();assert.equal(o.nailsImmunityTurns,1,'a imunidade não decai no turno do atacante');
+  endTurn();assert.equal(o.nailsImmunityTurns,0,'a imunidade termina após o segundo turno do alvo');
 }
 {
   const [p,o]=duel('naruto','sasuke'),sabio=CH.naruto.T.find(t=>t.id==='sabio');act(p,sabio,o);act(p,sabio,o);

@@ -1,9 +1,9 @@
 // Fluxo da luta: início, turnos e IA
 import {CH} from '../data/characters.js';
 import {AI_LEVELS,aiLevelFor} from '../data/ai-levels.js';
-import {S,pick,val,log,opp,cur,mk,defOf,upOf,why,chk,fmt,banEligible,velOf,kunaiMult,usesKunai} from './rules.js';
+import {S,pick,val,log,opp,cur,mk,defOf,upOf,why,chk,fmt,banEligible,velOf} from './rules.js';
 import {act,setMode,upkeep,tick} from './effects.js';
-import {attack,estimateDamage,escOpts} from './combat.js';
+import {attack,attackPowerAgainst,estimateDamage,escOpts} from './combat.js';
 import {assessThreat} from './ai-threat.js';
 import {aiProfileFor,techniqueAllowedByThreat} from './ai-techniques.js';
 import {beginAdaptiveRun,adaptDuringMatch,recordAdaptiveMatch} from './ai-adaptive.js';
@@ -37,7 +37,7 @@ export function start(){
 export function nextTurn(){const f=cur();S.G.lastTech=null;f.turns++;f.atk=0;f.genjutsuUsed=0;f.izanamiSkip=false;f.mentalControlThisTurn=(f.mentalControlTurns||0)>0;if(f.mentalControlTurns>0)f.mentalControlTurns--;f.immobilizedThisTurn=f.controlled>0;if(f.immobilizedThisTurn){f.controlled--;if(f.controlDamage){f.cur.hp-=f.controlDamage;log(0,`${f.n} sofre ${fmt(f.controlDamage)} de dano enquanto está incapacitado (${f.controlled} turno(s) restante(s)).`)}else log(0,`${f.n} está imobilizado (${f.controlled} turno(s) restante(s)); só poderá usar técnicas instantâneas ou sem selos que sua ficha permita.`);if(f.controlled<=0)f.controlDamage=0}upkeep(f);{const rg=CH[f.key].regen;if(rg&&f.cur.hp>0&&f.cur.hp<f.mx.hp){const h=Math.min(f.mx.hp-f.cur.hp,Math.round(f.mx.hp*rg));f.cur.hp+=h;log(0,`${f.n} regenera ${fmt(h)} de HP (corpo de Edo Tensei).`)}}if(chk())return;
   if(f.izanamiTrapped){const threshold=Math.min(8,(f.izanamiLosses||0)+1),roll=Math.floor(Math.random()*8)+1;log(0,`Izanami: ${f.n} rola ${roll} no d8; precisa de ≤${threshold} para se libertar.`);if(roll<=threshold){f.izanamiTrapped=false;f.izanamiLosses=0;log(0,`${f.n} se liberta do loop do Izanami e pode agir neste turno.`)}else{f.izanamiLosses=threshold;f.izanamiSkip=true;log(0,`${f.n} permanece preso no loop e perde este turno (${threshold}/7 turnos perdidos).`);S.render();S.schedule(()=>{if(!chk())endTurn()},700);return}}
   S.render();if(!f.h)schedule(()=>aiTurn(f,opp(f)),800)}
-export function endTurn(){const G=S.G;cur().koto=0;cur().kn=0;cur().izanamiSkip=false;G.i++;if(G.i>1){G.i=0;tick();if(G.over){recordAdaptiveMatch(G,S.SEL);return}const adjustment=adaptDuringMatch(G);if(adjustment?.changed){const bot=G.P[G.adaptive.botIndex];S.SEL.adaptiveStart=bot.diff;S.SEL.adaptiveStartChanged=false;log(0,`IA Adaptativa ajusta para ${AI_LEVELS[bot.diff].name} após avaliar o HP dos dois combatentes.`);S.render()}}if(chk())return;if(G.i===0&&resolveExhaustionTieBreak())return;nextTurn()}
+export function endTurn(){const G=S.G,ending=cur();if(ending.nailsImmunityTurns>0){ending.nailsImmunityTurns--;if(ending.nailsImmunityTurns===0)log(0,`${ending.n} deixa de estar imune à Paralisia dos Pregos.`)}ending.koto=0;ending.kn=0;ending.izanamiSkip=false;G.i++;if(G.i>1){G.i=0;tick();if(G.over){recordAdaptiveMatch(G,S.SEL);return}const adjustment=adaptDuringMatch(G);if(adjustment?.changed){const bot=G.P[G.adaptive.botIndex];S.SEL.adaptiveStart=bot.diff;S.SEL.adaptiveStartChanged=false;log(0,`IA Adaptativa ajusta para ${AI_LEVELS[bot.diff].name} após avaliar o HP dos dois combatentes.`);S.render()}}if(chk())return;if(G.i===0&&resolveExhaustionTieBreak())return;nextTurn()}
 S.endTurn=endTurn;
 
 export function resolveExhaustionTieBreak(){
@@ -57,16 +57,15 @@ export function resolveExhaustionTieBreak(){
   recordAdaptiveMatch(G,S.SEL);S.render();return true;
 }
 
-function attackPower(t,f){return Math.round((val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&usesKunai(f,t)?t.kunaiBonus:0))*kunaiMult(f,t))}
 function usefulActivation(f,o,q,T){
   if(q.t=='clone'){const threats=CH[o.key].T.some(t=>t.genjutsu||((t.maxTargets||1)>1));return threats&&f.cloneCount<Math.min(2,f.cloneLimit)&&f.cur.ck-(q.ck||500)>f.mx.ck*.35}
   if(q.t=='massacre')return o.cloneCount>0&&o.cloneDef<=5000;
-  if(q.hiraishinPrep)return f.hiraishinTerrain<=0&&f.hiraishinPocket>0&&f.hiraishinUses<6&&CH[o.key].T.some(t=>t.t=='atk'&&!t.clearsHiraishinTerrain&&!why(o,f,t)&&(estimateDamage(f,attackPower(t,o),t)>0||t.genjutsu&&(t.controlledTurns||t.vulnerableTurns||t.izanami)));
+  if(q.hiraishinPrep)return f.hiraishinTerrain<=0&&f.hiraishinPocket>0&&f.hiraishinUses<6&&CH[o.key].T.some(t=>t.t=='atk'&&!t.clearsHiraishinTerrain&&!why(o,f,t)&&(estimateDamage(f,attackPowerAgainst(o,f,t),t)>0||t.genjutsu&&(t.controlledTurns||t.vulnerableTurns||t.izanami)));
   if(q.id=='rastro')return T.some(t=>t.t=='atk'&&t.fis&&!why(f,o,t))&&f.key=='shisui'&&velOf(o)<(o.key=='shisui'?3:4);
   if(q.ocular||q.id=='shar')return T.some(t=>t.genjutsu&&!why({...f,on:{...f.on,[q.id]:99}},o,t));
   const fake={...f,mx:{...f.mx},cur:{...f.cur},on:{...f.on},cd:{...f.cd},use:{...f.use}};
   if(q.t=='mode')setMode(fake,q.id,1);else if(q.t=='sus')fake.sus=q.s;else if(q.t=='equip')fake.on.kunai=99;else if(q.t=='flag')fake.on[q.id]=99;else return false;
-  return T.some(t=>t.t=='atk'&&!t.genjutsu&&!t.controlledTurns&&(!why(fake,o,t))&&(why(f,o,t)||estimateDamage(o,attackPower(t,f),t)<=0&&estimateDamage(o,attackPower(t,fake),t)>0));
+  return T.some(t=>t.t=='atk'&&!t.genjutsu&&!t.controlledTurns&&(!why(fake,o,t))&&(why(f,o,t)||estimateDamage(o,attackPowerAgainst(f,o,t),t)<=0&&estimateDamage(o,attackPowerAgainst(fake,o,t),t)>0));
 }
 
 function activationScore(f,opponent,technique,level){
@@ -86,8 +85,10 @@ function activationScore(f,opponent,technique,level){
 export function scoreAiAttack(f,o,t,d=f.diff,T=CH[f.key].T,threat=null){
   if(t.t=='disc')return 1e9;
   if(t.hiraishinStep){const followups=T.filter(q=>q.t=='atk'&&!q.genjutsu&&!q.supplementary&&!q.hiraishinStep&&!why(f,o,q));if(!followups.length)return 0;return Math.max(...followups.map(q=>scoreAiAttack(f,o,q,d,T,threat)))*0.45}
+  if(t.sealFourSymbolsFinish)return 1e9;
   const level=aiLevelFor({...f,diff:d});
-  const a=attackPower(t,f),escapes=escOpts(f,o,t),slots=Math.max(1,t.maxTargets||1),blockedByClones=o.cloneCount>=slots;
+  const a=attackPowerAgainst(f,o,t),escapes=escOpts(f,o,t),slots=Math.max(1,t.maxTargets||1),blockedByClones=o.cloneCount>=slots;
+  if(t.sealFourSymbolsStart){if(blockedByClones)return 0;const defenderLevel=aiLevelFor(o),risk=escapes.length?(o.h?0.85:defenderLevel.escapeQuality*defenderLevel.reactionQuality):0,cost=1+(t.ck||0)/Math.max(1,f.cur.ck)*(.15+level.resourceDiscipline+.4*(aiProfileFor(f).sensibilidadeARecursos??0.5));return o.cur.hp*(1-risk)/cost}
   if(t.izanami)return !blockedByClones&&o.sus<4&&!escapes.length?1e9/(1+(t.ck||0)/Math.max(1,f.cur.ck)*(0.15+level.resourceDiscipline)):0;
   if(t.genjutsu){
     const autoAvoid=!t.specificGenjutsuEscapes&&!t.noDojutsuEscape&&((t.visual&&o.on.hearing)||o.on.shar||o.on.mang||o.on.rinnegan);
@@ -144,7 +145,7 @@ export function aiTurn(f,o){
     candidates=candidates.filter(t=>t.t!='clone'||usefulActivation(f,o,t,T));
     candidates=candidates.filter(t=>techniqueAllowedByThreat(f,t,threat));
     if(level.id==='dificil'||level.id==='muito-dificil'){
-      const passing=T.some(t=>t.t=='atk'&&!t.genjutsu&&!why(f,o,t)&&estimateDamage(o,attackPower(t,f),t)>0&&escOpts(f,o,t).length==0);
+      const passing=T.some(t=>t.t=='atk'&&!t.genjutsu&&!why(f,o,t)&&estimateDamage(o,attackPowerAgainst(f,o,t),t)>0&&escOpts(f,o,t).length==0);
       candidates=candidates.filter(t=>t.t=='massacre'&&o.cloneCount&&o.cloneDef<=5000||!passing&&usefulActivation(f,o,t,T));
     }
     candidates.sort((a,b)=>activationScore(f,o,b,level)-activationScore(f,o,a,level)||Math.random()-.5);
