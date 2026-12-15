@@ -1,0 +1,48 @@
+/* =========================================================
+   escala.css — tamanho dos personagens na arena
+   A figura de cada sprite (já recortada) ocupa uma altura fixa:
+   adulto = 72% da área de luta; criança, jovem e colossal usam
+   o multiplicador definido em js/data/escala.js (--tier).
+   Carregue DEPOIS de battle-screen.css.
+   ========================================================= */
+.battle-arena__fighters { --adult-h: 72%; }
+/* Em paisagem a arena é baixa: o adulto ocupa quase toda a altura disponível. */
+@media (orientation: landscape) { .battle-arena__fighters { --adult-h: 92%; } }
+.stage-fighter { --tier: 1; overflow: visible; }
+.stage-fighter[data-scale="1"] { --tier: .70; }
+.stage-fighter[data-scale="2"] { --tier: .88; }
+.stage-fighter[data-scale="3"] { --tier: 1; }
+.stage-fighter[data-scale="4"] { --tier: 1.55; }
+
+/* A arte define a largura pela altura (sem caixa 3:4 fixa). */
+.stage-fighter__art,
+.battle-arena .stage-fighter__art {
+  display: flex; align-items: flex-end; justify-content: center;
+  align-self: flex-end; flex: 0 0 auto;
+  width: auto; max-width: 130%;
+  height: calc(var(--adult-h) * var(--tier));
+  min-width: calc(var(--adult-h) * var(--tier) * .5);
+  aspect-ratio: auto; max-height: 118%;
+}
+.stage-fighter__sprite {
+  position: relative; inset: auto;
+  width: auto; height: 100%; max-width: 100%;
+  object-fit: contain; object-position: center bottom;
+}
+.stage-fighter__fallback { position: absolute; inset: 0; }
+.stage-clone { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Em retrato (celular em pé) o nome fica sobre a arena, sem tirar espaço do personagem.
+   Em paisagem o nome continua ao lado do personagem, como antes. */
+@media (orientation: portrait) {
+  .stage-fighter__label { position: absolute; top: 0; left: 0; z-index: 5; max-width: 100%; }
+  .stage-fighter--right .stage-fighter__label { left: auto; right: 0; }
+  .stage-fighter__label b, .stage-fighter__label small, .stage-fighter__label em {
+    overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  }
+  /* os atributos já aparecem no painel superior */
+  @media (max-width: 420px) { .stage-fighter__label small { display: none; } }
+}
+
+/* Criatura colossal pode passar do centro; fica atrás do outro lutador. */
+.stage-fighter[data-scale="4"] { z-index: 1; }
