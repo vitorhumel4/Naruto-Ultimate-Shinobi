@@ -16,8 +16,7 @@ export const BATTLE_ASSETS = {
     'naruto-waves': { portrait: 'imagens/naruto-waves.png', portraitFallback: 'imagens/naruto-full.png', sprite: 'imagens/sprites/naruto-kid-sprites.png', spriteExpected: 'imagens/sprites/naruto-kid-sprites.png' },
     sasuke: { portrait: 'imagens/Sasuke.png', sprite: 'imagens/sprites/sasuke-full-sprite.png', spriteExpected: 'imagens/sprites/sasuke-full-sprite.png' },
     'sasuke-academy': { portrait: 'imagens/sasuke-academia.png', portraitFallback: 'imagens/Sasuke.png', sprite: 'imagens/sprites/sasuke-academia-sprite.png', spriteExpected: 'imagens/sprites/sasuke-academia-sprite.png' },
-    'sasuke-waves': { portrait: 'imagens/sasuke-academia.png', portraitFallback: 'imagens/Sasuke.png', sprite: 'imagens/sprites/sasuke-academia-sprite.png', spriteExpected: 'imagens/sprites/sasuke-academia-sprite.png' },
-    shisui: { portrait: 'imagens/shisui-full.png', sprite: 'imagens/sprites/shisui.png', spriteExpected: 'imagens/sprites/shisui.png' },
+'sasuke-waves': { portrait: 'imagens/sasuke-waves.png', portraitFallback: 'imagens/Sasuke.png', sprite: 'imagens/sprites/sasuke-waves-sprite.png', spriteExpected: 'imagens/sprites/sasuke-waves-sprite.png' },    shisui: { portrait: 'imagens/shisui-full.png', sprite: 'imagens/sprites/shisui.png', spriteExpected: 'imagens/sprites/shisui.png' },
     itachi: { portrait: 'imagens/itachi-full.png', sprite: 'imagens/sprites/itachi.png', spriteExpected: 'imagens/sprites/itachi.png' },
     'itachi-crianca': { portrait: 'imagens/itachi-crianca.png', portraitFallback: 'imagens/itachi-full.png', sprite: null, spriteExpected: spriteExpected('itachi-crianca') },
     'itachi-anbu': { portrait: 'imagens/itachi-anbu.png', portraitFallback: 'imagens/itachi-full.png', sprite: null, spriteExpected: spriteExpected('itachi-anbu') },
@@ -27,10 +26,8 @@ export const BATTLE_ASSETS = {
     'itachi-guerra': { portrait: 'imagens/itachi-guerra.png', portraitFallback: 'imagens/itachi-full.png', sprite: null, spriteExpected: spriteExpected('itachi-guerra') },
     'itachi-full': { portrait: 'imagens/itachi-full.png', sprite: null, spriteExpected: spriteExpected('itachi-full') },
     minato: { portrait: 'imagens/minato.png', sprite: null, spriteExpected: spriteExpected('minato') },
-    'minato-jonnin': { portrait: 'imagens/minato-jonin.png', sprite: null, spriteExpected: 'imagens/sprites/minato-jonin.png' },
-    'minato-hokage': { portrait: 'imagens/minato-hokage.png', sprite: null, spriteExpected: spriteExpected('minato-hokage') },
-    'minato-guerra': { portrait: 'imagens/minato-edo.png', sprite: null, spriteExpected: spriteExpected('minato-guerra') },
-    'minato-full': { portrait: 'imagens/Minato-full.png', sprite: null, spriteExpected: spriteExpected('minato-full') },
+'minato-jonnin': { portrait: 'imagens/minato-jonin.png', sprite: 'imagens/sprites/minato-sprite.png', spriteExpected: 'imagens/sprites/minato-sprite.png' },    'minato-hokage': { portrait: 'imagens/minato-hokage.png', sprite: null, spriteExpected: spriteExpected('minato-hokage') },
+'minato-guerra': { portrait: 'imagens/minato-edo.png', sprite: 'imagens/sprites/minato-edo-sprite.png', spriteExpected: 'imagens/sprites/minato-edo-sprite.png' },    'minato-full': { portrait: 'imagens/Minato-full.png', sprite: null, spriteExpected: spriteExpected('minato-full') },
   },
   // Ícones vetoriais são desenhados localmente: não dependem de fontes-ícone nem de URLs.
   categoryIcons: {
