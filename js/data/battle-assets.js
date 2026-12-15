@@ -1,7 +1,7 @@
 // Associação central dos assets de combate.
 // Os caminhos são relativos à raiz do jogo (compatíveis com GitHub Pages em subpastas).
 // sprite: null significa que a arte específica ainda não foi fornecida; a arena usa o placeholder genérico.
-const spriteExpected = key => `imagens/sprites/${key}.png`;
+const spriteExpected = key => `imagens/sprites/${key}-sprite.png`;
 
 export const BATTLE_ASSETS = {
   backgrounds: {
