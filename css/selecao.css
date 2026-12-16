@@ -1,0 +1,141 @@
+/* =========================================================
+   selecao.css — tela de seleção (elenco com retratos grandes)
+   Carregue DEPOIS de battle-screen.css e escala.css.
+   Fluxo: toque em P1/P2 → personagem → fase.
+   ========================================================= */
+.sel { --sel-p1: #ef5350; --sel-p2: #4aa8ff; --sel-gold: var(--accent, #f2a148); gap: 12px; }
+.sel .setup-header { margin-bottom: 0; }
+
+.sel-layout {
+  display: grid; gap: 12px; width: 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "p1 p2" "center center" "detail detail" "options options";
+}
+.sel-slot--p1 { grid-area: p1; }
+.sel-slot--p2 { grid-area: p2; }
+.sel-center { grid-area: center; }
+.sel-detail { grid-area: detail; }
+.sel-options { grid-area: options; }
+
+/* ---------- retrato (4:5) ---------- */
+.sel-art { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 10px; background: #0b1320; }
+.sel-art .pt { width: 100%; height: 100%; border-radius: 0; }
+.sel-art .pt b { font: 400 clamp(28px, 9vw, 64px) var(--font-title, Bangers, sans-serif); color: var(--sel-gold); opacity: .55; }
+.sel-art .pt img { object-position: top center; }
+
+/* ---------- cartões P1 / P2 ---------- */
+.sel-slot { display: grid; gap: 6px; min-width: 0; }
+.sel-slot__hit {
+  position: relative; display: block; width: 100%; padding: 0; overflow: hidden; cursor: pointer; text-align: left;
+  border: 2px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text);
+  opacity: .78; transition: opacity .2s, border-color .2s, box-shadow .2s, transform .2s;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.sel-slot--p1 .sel-slot__hit { --side: var(--sel-p1); }
+.sel-slot--p2 .sel-slot__hit { --side: var(--sel-p2); }
+.sel-slot.is-active .sel-slot__hit { opacity: 1; border-color: var(--side); box-shadow: 0 0 0 1px var(--side), 0 8px 26px color-mix(in srgb, var(--side) 38%, transparent); transform: translateY(-2px); }
+.sel-slot__hit .sel-art { border-radius: 0; }
+.sel-slot__badge {
+  position: absolute; top: 8px; left: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px;
+  border-radius: 999px; background: rgb(6 11 19 / 78%); color: #dbe4f0; font: 700 10px/1 Inter, sans-serif; letter-spacing: .08em;
+}
+.sel-slot__badge b { padding: 4px 7px; border-radius: 999px; background: var(--side); color: #fff; font-size: 11px; }
+.sel-slot__status {
+  position: absolute; top: 38px; left: 8px; display: none; padding: 3px 7px; border-radius: 6px; background: var(--side);
+  color: #fff; font: 800 8px/1.2 Inter, sans-serif; letter-spacing: .1em;
+}
+.sel-slot.is-active .sel-slot__status { display: block; }
+.sel-slot__info { position: absolute; inset: auto 0 0 0; display: grid; gap: 1px; padding: 26px 10px 9px; background: linear-gradient(180deg, transparent, rgb(5 9 16 / 94%) 62%); }
+.sel-slot__info small { color: var(--side); font: 800 9px/1.1 Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; filter: brightness(1.25); }
+.sel-slot__info strong { color: #fff; font: 400 clamp(17px, 4.8vw, 23px)/1.05 var(--font-title, Bangers, sans-serif); letter-spacing: .02em; }
+.sel-slot__chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.sel-slot__chips span { display: grid; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted-soft); font: 700 8px/1.2 Inter, sans-serif; letter-spacing: .08em; }
+.sel-slot__chips b { overflow: hidden; color: var(--text); font: 700 11px/1.3 Inter, sans-serif; letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- elenco central ---------- */
+.sel-center { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(160deg, var(--surface), var(--bg)); }
+.sel-picking { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px solid var(--side, var(--line)); border-radius: 10px; background: color-mix(in srgb, var(--side, var(--line)) 14%, var(--surface)); font: 600 11px/1.2 Inter, sans-serif; color: var(--muted); }
+.sel-picking--p1 { --side: var(--sel-p1); }
+.sel-picking--p2 { --side: var(--sel-p2); }
+.sel-picking b { color: var(--text); font-size: 13px; letter-spacing: .03em; }
+.sel-h { margin: 2px 2px 0; color: var(--sel-gold); font: 800 11px/1.2 Inter, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+
+.sel-roster { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); }
+.sel-fam, .sel-phase {
+  position: relative; display: grid; gap: 2px; min-width: 0; padding: 5px 5px 7px; cursor: pointer; text-align: center;
+  border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text);
+  transition: border-color .15s, transform .15s, box-shadow .15s; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.sel-fam:active, .sel-phase:active { transform: scale(.97); }
+.sel-fam:focus-visible, .sel-phase:focus-visible, .sel-slot__hit:focus-visible { outline: 2px solid var(--sel-gold); outline-offset: 2px; }
+.sel-fam.is-selected { border-color: var(--sel-gold); box-shadow: 0 0 0 1px var(--sel-gold), 0 6px 20px rgb(242 161 72 / 24%); }
+.sel-fam__name, .sel-phase__name { overflow: hidden; font: 700 12px/1.15 Inter, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.sel-fam small, .sel-phase small { color: var(--muted-soft); font: 600 9px/1.2 Inter, sans-serif; letter-spacing: .05em; }
+.sel-mk { position: absolute; top: 9px; padding: 2px 6px; border-radius: 6px; color: #fff; font: 800 9px/1.2 Inter, sans-serif; font-style: normal; letter-spacing: .06em; }
+.sel-mk--p1 { left: 9px; background: var(--sel-p1); }
+.sel-mk--p2 { right: 9px; background: var(--sel-p2); }
+.sel-mk--p1 + .sel-mk--p2 { right: 9px; }
+
+/* ---------- fases (carrossel) ---------- */
+.sel-phases { display: grid; gap: 8px; padding-top: 4px; border-top: 1px dashed var(--line); }
+.sel-phases.is-opening { animation: sel-open .38s cubic-bezier(.2, .8, .25, 1) both; }
+@keyframes sel-open { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.sel-phases__rail { display: flex; gap: 8px; padding: 3px 2px 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.sel-phase { flex: 0 0 94px; scroll-snap-align: center; }
+.sel-phase.is-selected { border-color: var(--side-now, var(--sel-p1)); box-shadow: 0 0 0 1px var(--side-now, var(--sel-p1)), 0 6px 18px color-mix(in srgb, var(--side-now, var(--sel-p1)) 34%, transparent); }
+.sel-picking--p1 ~ .sel-phases { --side-now: var(--sel-p1); }
+.sel-picking--p2 ~ .sel-phases { --side-now: var(--sel-p2); }
+
+/* ---------- detalhes (atributos e passivas) ---------- */
+.sel-detail { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.sel-detail--p1 { border-color: color-mix(in srgb, var(--sel-p1) 55%, var(--line)); }
+.sel-detail--p2 { border-color: color-mix(in srgb, var(--sel-p2) 55%, var(--line)); }
+.sel-detail header { display: flex; align-items: center; gap: 10px; }
+.sel-detail__side { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: #fff; font: 800 12px/1 Inter, sans-serif; }
+.sel-detail--p1 .sel-detail__side { background: var(--sel-p1); }
+.sel-detail--p2 .sel-detail__side { background: var(--sel-p2); }
+.sel-detail small { color: var(--muted); font: 700 10px/1.2 Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.sel-detail h3 { margin: 0; color: var(--text); font: 400 22px/1.05 var(--font-title, Bangers, sans-serif); letter-spacing: .02em; }
+.sel-detail__stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.sel-detail__stats span { display: grid; gap: 1px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); }
+.sel-detail__stats small { font-size: 8px; }
+.sel-detail__stats b { overflow: hidden; font: 700 11px/1.2 Inter, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.sel-detail__passives summary { cursor: pointer; color: var(--sel-gold); font: 700 12px/1.4 Inter, sans-serif; }
+.sel-detail__passives ul { display: grid; gap: 6px; margin: 6px 0 0; padding-left: 18px; color: var(--muted); font: 400 12px/1.45 Inter, sans-serif; }
+
+/* ---------- telas largas: P1 | elenco | P2 ---------- */
+@media (min-width: 900px) {
+  .sel-layout {
+    gap: 16px; align-items: start;
+    grid-template-columns: minmax(230px, .8fr) minmax(430px, 1.9fr) minmax(230px, .8fr);
+    grid-template-areas: "p1 center p2" "p1 detail p2" "options options options";
+  }
+  .sel-slot__info strong { font-size: 26px; }
+  .sel-phase { flex-basis: 104px; }
+  .sel-roster { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+}
+/* celulares muito estreitos */
+@media (max-width: 360px) {
+  .sel-slot__chips span { padding: 3px 4px; }
+  .sel-detail__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sel-roster { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sel-phases.is-opening { animation: none; }
+  .sel-slot__hit, .sel-fam, .sel-phase { transition: none; }
+}
+
+/* nome da fase em até 2 linhas */
+.sel-phase__name { display: -webkit-box; min-height: 2.3em; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: balance; }
+
+/* a tela de seleção usa a largura toda em telas grandes */
+@media (min-width: 900px) {
+  #app.app--setup { width: min(100%, 1180px); max-width: 1180px; }
+}
+
+/* nome da família em até 2 linhas e cartões compactos em telas estreitas */
+.sel-fam__name { display: -webkit-box; min-height: 2.3em; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: balance; }
+@media (max-width: 380px) {
+  .sel-slot__chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sel-slot__chips span:nth-child(2) { display: none; }
+}
