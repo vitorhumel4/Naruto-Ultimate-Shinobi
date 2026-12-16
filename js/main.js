@@ -31,6 +31,7 @@ function selectTechnique(i){const t=S.G?.ui?.[i];if(!t)return;selectedTechniqueI
 function confirmTechnique(){const G=S.G;if(!G||!selectedTechniqueId)return;const i=G.ui.findIndex(t=>t.id===selectedTechniqueId);if(i<0)return;const f=G.P[0],o=G.P[1],t=G.ui[i];if(!f.h||cur()!==f||why(f,o,t))return;selectedTechniqueId=null;go(i)}
 function toggleBattleLog(){logExpanded=!logExpanded;render()}
 Object.assign(window,{selectActionTab,selectTechnique,confirmTechnique,toggleBattleLog});
+function chooseFamily(group){const fam=k=>k.startsWith('naruto')?'naruto':k.startsWith('sasuke')?'sasuke':k.startsWith('itachi')?'itachi':k.startsWith('minato')?'minato':k;const side=S.SEL.pick==='ai'?'ai':'me',keys=Object.keys(CH).filter(k=>fam(k)===group);if(!keys.length)return;const current=S.SEL[side];S.SEL[side]=CH[current]&&fam(current)===group?current:(CH[group]?group:keys[0]);S.SEL[side+'Group']=group;S.SEL.banTechnique='';render();requestAnimationFrame(()=>document.querySelector('.sel-phases')?.scrollIntoView({behavior:'smooth',block:'nearest'}))}
 function setPicker(side){if(side!=='me'&&side!=='ai')return;S.SEL.pick=side;render()}
 function chooseCharacter(key){if(!CH[key])return;const side=S.SEL.pick==='ai'?'ai':'me';S.SEL[side]=key;S.SEL[side+'Group']=key.startsWith('naruto')?'naruto':key.startsWith('sasuke')?'sasuke':key.startsWith('itachi')?'itachi':key.startsWith('minato')?'minato':key;S.SEL.banTechnique='';render()}
 
@@ -38,7 +39,7 @@ function reactionPrompt(p,me){const t=p.t;if(t.sealFourSymbolsStart)return'Card 
 
 function render(){const G=S.G,SEL=S.SEL,app=$('#app');
  if(!G){
-  app.classList.remove('app--battle');app.classList.add('app--setup');selectedTechniqueId=null;renderedTurnKey='';app.innerHTML=selectionScreen(SEL);return
+  app.classList.remove('app--battle');app.classList.add('app--setup');selectedTechniqueId=null;renderedTurnKey='';app.innerHTML=selectionScreen(SEL);{const rail=app.querySelector('.sel-phases__rail'),on=rail?.querySelector('.is-selected');if(rail&&on)rail.scrollLeft=on.offsetLeft-(rail.clientWidth-on.offsetWidth)/2}return
  }
  app.classList.remove('app--setup');app.classList.add('app--battle');
  const me=G.P[0],ai=G.P[1],current=cur(),turnKey=`${G.round}:${G.i}:${current.key}:${current.turns}`;
@@ -49,4 +50,4 @@ function render(){const G=S.G,SEL=S.SEL,app=$('#app');
  app.innerHTML=h;if(visualEvent)battleSound.play(visualEvent.kind);const l=$('#log');if(l&&logExpanded)l.scrollTop=l.scrollHeight
 }
 S.render=render;
-Object.assign(window,{SEL:S.SEL,render,start:startGame,go,esc,pass,setClones,setHiraishinKunai,togglePause,setSpeed,toggleEyes,setPicker,chooseCharacter,toggleSound,newDuel(){S.G=null;render()}});render();
+Object.assign(window,{SEL:S.SEL,render,start:startGame,go,esc,pass,setClones,setHiraishinKunai,togglePause,setSpeed,toggleEyes,setPicker,chooseCharacter,chooseFamily,toggleSound,newDuel(){S.G=null;render()}});render();
