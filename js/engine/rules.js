@@ -24,6 +24,9 @@ export const usesKunai=(f,t)=>!!(f.on.kunai||t.needsHiraishinKunai)&&!!(t.needsK
 export const kunaiMult=(f,t)=>CH[f.key].kunaiBoost&&usesKunai(f,t)?1+CH[f.key].kunaiBoost:1;
 export const lastStandReact=f=>CH[f.key].lastStand&&f.cur.hp<f.mx.hp*.2?1:0;
 export const fieldReflex=(o,power)=>CH[o.key].fieldReflexes&&power>defOf(o)?1:0;
+// Sensoriamento Auditivo, Sharingan e Mangekyou Sharingan ativos do atacante impedem o Kawarimi do alvo.
+// O auditivo funciona de olhos fechados; os dōjutsus dependem de enxergar o alvo e de ter ao menos um olho.
+export const blocksKawarimi=(attacker,defender,t={})=>!!attacker.on.hearing||(!!(attacker.on.shar||attacker.on.mang)&&(attacker.eyesLost||0)<2&&canPerceive(attacker,defender,t));
 export function reactionOf(f){let r=f.baseReaction??1;if(f.eyesLost<2)for(const k in f.on){if(k=='shar')r=Math.max(r,3);if(k=='mang'||k=='prev')r=Math.max(r,4);if(MOD[k]&&MOD[k].react)r=Math.max(r,MOD[k].react)}return Math.max(r,advancedSensorLevel(f))}
 export function hasNature(f,nature){return CH[f.key].T.some(t=>t.id!==`rockDome`&&elementsOf(t).includes(nature))}
 export const upOf=t=>t.up||(t.t=='mode'&&MOD[t.id]?.up)||(t.t=='flag'&&FLAG[t.id]?.up)||(t.t=='sus'&&SUS[t.s]?.up)||null;
@@ -43,11 +46,11 @@ function hasListedEscapeNow(attacker,target,t){
  for(const e of escList(attacker,t)){
   if(e=='ev'&&target.cur.ag>agCost)return true;
   if(e=='cint'&&t.tg<=15&&target.cur.ck>ckCost)return true;
-	  if(e=='kaw'&&(t.tg>=10||t.allowCloseKawarimi)&&(target.use.kaw||0)<5&&target.cur.ck>500)return true;
+	  if(e=='kaw'&&!blocksKawarimi(attacker,target,t)&&(t.tg>=10||t.allowCloseKawarimi)&&(target.use.kaw||0)<5&&target.cur.ck>500)return true;
   if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(target.key=='shisui'?1:0);if(velOf(target)>=need&&(!t.requiresSensorForEscape||canSense(target,t.escapeSensorLevel||1)))return true}
   if(e=='air'&&target.position=='air')return true;
  }
-		 if((t.tg>=10||t.allowCloseKawarimi)&&(target.use.kaw||0)<5&&target.cur.ck>500)return true;
+		 if(!blocksKawarimi(attacker,target,t)&&(t.tg>=10||t.allowCloseKawarimi)&&(target.use.kaw||0)<5&&target.cur.ck>500)return true;
 	 if(t.commonKaiEscape&&CH[target.key].T.some(q=>q.genjutsuKai)&&target.cur.ck>=t.ck)return true;
 	 if(t.requiresSensorForEscape&&canSense(target,t.escapeSensorLevel||1)&&velOf(target)>=(t.escapeSpeed||1))return true;
 	 if(!t.ignoreExternal&&[...CH[target.key].T,...(target.copiedTechniques||[])].some(q=>q.persistentDefense&&q.defenseLayer=='external'&&target.on[q.id]&&(q.guardDef||0)>=power))return true;
@@ -106,7 +109,7 @@ export function why(f,o,t){
 export function chk(){const G=S.G;if(G.over)return 1;
  for(const f of G.P){const o=opp(f);let r='';
   if(f.cur.hp<=0&&f.key=='shisui'&&!f.eyeSacrificed){f.eyeSacrificed=true;loseEye(f,f.eyes.left?'left':'right',true);log(0,`Auto Sacrifício: ${f.n} remove automaticamente um olho do Mangekyō. No modo 1v1, não há aliado, reviver ou roubar/controlar o olho para simular.`)}
-  if(f.cur.hp<=0&&CH[f.key].reanimado){const lt=G.lastTech,fin=lt&&G.lastFrom&&G.lastFrom!==f&&(lt.ilimitado||lt.seal);if(!fin){f.cur.hp=1;log(0,`Corpo Reanimado: ${f.n} se regenera; só selamento ou ataque ilimitado pode derrotá-lo.`)}}
+  if(f.cur.hp<=0&&CH[f.key].reanimado){const lt=G.lastTech,fin=lt&&G.lastFrom&&G.lastFrom!==f&&(lt.ilimitado||lt.seal||lt.maxTargets===Infinity);if(!fin){f.cur.hp=1;log(0,`Corpo Reanimado: ${f.n} se regenera; só selamento ou ataque ilimitado pode derrotá-lo.`)}}
   if(f.cur.hp<=0)r='morreu';else if(f.cur.ck<=0)r='desmaiou por exaustão de chakra';else if(f.cur.ag<=0)r='desmaiou por exaustão de agilidade';
   if(r){G.over=1;G.winnerSlot=G.P.indexOf(o);const outcome=G.lastTech?.sealFourSymbolsFinish&&G.lastFrom===o?'foi selado':r;G.msg=`${o.n} vence! ${f.n} ${outcome}.`;log(1,G.msg);recordAdaptiveMatch(G,S.SEL);S.render();return 1}
   if(f.key=='sasuke'&&!f.hate&&f.cur.hp<=f.mx.hp*.3){f.hate=1;for(const k in f.cd)f.cd[k]=Math.max(0,f.cd[k]-1);log(0,'Maldição do Ódio: HP em 30%, recargas reduzidas em 1.')}}
