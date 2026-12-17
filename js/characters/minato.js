@@ -1,10 +1,11 @@
-import {A,KUNAI_COMMON} from '../data/shared/techniques.js';
+import {A,SHADOW_CLONE,GENERAL_KAI} from '../data/shared/techniques.js';
+import {selectKit} from './kit-utils.js';
 
 const attack=(id,n,rk,atk,cost={})=>A(id,n,rk,{atk,...cost});
  const guard=(id,n,rk,guardDef,cost,desc)=>({id,n,rk,t:'guard',guardDef,...cost,desc,noai:true});
 const restore=(id,n,restoreValues,cost,max,desc)=>({id,n,rk:'S/R',t:'restore',restore:restoreValues,...cost,max,noai:true,desc});
 
-const MINATO=[
+const MINATO=[SHADOW_CLONE,GENERAL_KAI,
 			 {id:'hiraishinPrep',n:'Preparação de Terreno (Hiraishin)',rk:'SS',t:'flag',ag:1000,hiraishinPrep:true,desc:'Prepara no campo as kunai especiais que ainda estão no bolso (até 6 por luta). Custa 1.000 AG. O Hiraishin defensivo custa 5.000 CK por fuga, não depende de Reação, exige que Minato perceba o ataque e pode ser usado até 6 vezes no total. Cada fuga devolve uma kunai ao bolso. Ataques individuais mantêm as kunai no campo; apenas técnicas marcadas explicitamente como capazes de limpar o campo destroem as que ainda estiverem nele.'},
 			 attack('flyingRaijinCut','Corte do Raijin Voador','SS',0,{ag:5000,ck:7000,tg:10,speed:5,fis:1,kunaiBonus:5000,needsHiraishinKunai:true,consumeHiraishinKunaiOnUse:true,hitKill:true,ilimitado:true,cd:2,esc:['ev','kaw'],allowCloseKawarimi:true,desc:'Golpe hit kill ilimitado: custa 5.000 AG e 7.000 CK, consome 1 Kunai Hiraishin e tem recarga de 2 turnos. O alvo pode usar Evasiva/Kawarimi se tiver Reação 5; defesas ativas como Susanoo ou Cúpula de Rocha anulam o hit kill e deixam apenas o dano normal de Kunai (5.000) + ATK de Minato. Pode derrotar Edo Tensei como ataque ilimitado, salvo se sobreviver ao dano normal após a exceção defensiva.'}),
 			 attack('instantLightningSword','Espada Relâmpago Instantânea','B',0,{ag:500,ck:1000,tg:1,requiresShortRange:true,fis:1,needsKunai:true,kunaiBonus:5000,markHiraishinOnHit:true,esc:['ev','kaw'],allowCloseKawarimi:true,desc:'Ataque curto com Kunai empunhada: ATK atual de Minato + 5.000 da Kunai, custa 500 AG e 1.000 CK. Pode ser evitado por Evasiva/Kawarimi (Reação 1). Se uma Kunai Hiraishin ainda estiver no bolso e o golpe acertar, ela é usada para marcar o alvo; o defensor com sensorial nível 2 e Reação 2 pode perceber e evitar o ataque. Sem Kunai Hiraishin no bolso, funciona como golpe comum, sem marca.'}),
@@ -67,13 +68,20 @@ const TXT_DETERMINACAO='Determinação do Quarto Hokage: com menos de 20% do HP 
 const TXT_REANIMADO='Corpo Reanimado / Fôlego Inesgotável: na condição de Edo Tensei, seu HP é regenerativo (recupera 15% do HP máximo por turno e não cai de 1 por dano comum). Na prática, um Edo Tensei só pode ser derrotado por selamentos ou ataques ilimitados. Corpos Edo Tensei vêm com os demais atributos 20% mais fracos que o original.';
 const TXT_CLONES='Limite de 2 Clones das Sombras.';
 
-// Técnicas da lista de fases que já existem no jogo. As demais técnicas do Minato (taijutsu, itens, elementais)
-// continuam em todas as versões. Itens da lista que ainda não existem não aparecem aqui.
-const GATED=['rasenganMinato','rasenganSerial','fourSymbolsSeal','fourSymbolsVessel','rasgMinato','forca','sabio','sensorSabio','chakraArm','sensorTerrestre','shadowShurikenClone','superLightFoot','guidedThunder'];
-const KIT_JONNIN=['rasenganMinato','shadowShurikenClone'];
-const KIT_HOKAGE=['rasenganMinato','rasenganSerial','fourSymbolsSeal','fourSymbolsVessel','rasgMinato','forca','shadowShurikenClone','superLightFoot','guidedThunder'];
-const KIT_GUERRA=[...KIT_HOKAGE,'sabio','sensorSabio','chakraArm','sensorTerrestre'];
-const KIT_CANONICO=['rasenganMinato','rasenganSerial','fourSymbolsSeal','fourSymbolsVessel','rasgMinato','sabio','sensorSabio','chakraArm','shadowShurikenClone','guidedThunder'];
+// Cada fase declara IDs cumulativos; técnicas Minato-only sem correspondência nas listas documentadas ficam em Full.
+const KIT_JONNIN=['shadowClone','generalKai','hiraishinPrep','flyingRaijinCut','instantLightningSword','hiraishinSeal','hiraishinSecondStep','hiraishinTransport','guidedThunder','rasenganMinato','shadowShurikenClone','sensorMinato','shurikenMinato'];
+const KIT_HOKAGE=[...KIT_JONNIN,'forca','rasenganSerial','rasgMinato','fourSymbolsSeal','fourSymbolsVessel','superLightFoot'];
+const KIT_GUERRA=[...KIT_HOKAGE,'sabio','chakraArm','sensorTerrestre'];
+const KIT_CANONICO=['shadowClone','generalKai','hiraishinPrep','hiraishinSeal','hiraishinTransport','hiraishinSecondStep','guidedThunder','flyingRaijinCut','rasenganMinato','rasenganSerial','rasgMinato','fourSymbolsSeal','fourSymbolsVessel','shadowShurikenClone','sensorMinato','sabio','chakraArm','shurikenMinato'];
+const KIT_FULL=['shadowClone','generalKai','hiraishinPrep','flyingRaijinCut','instantLightningSword','hiraishinSeal','hiraishinSecondStep','hiraishinTransport','guidedThunder','forca','sabio','sensorSabio','sensorMinato','sensorTerrestre','shadowShurikenClone','superLightFoot','rasenganMinato','rasenganSerial','fourSymbolsSeal','fourSymbolsVessel','rasgMinato','chakraArm','colete','katanaMinato','chakraBlades','ookiiKunai','throwOokiiKunai','paperBomb','bloodPill','foodPill','shurikenMinato','shurikenVDMS','spray','brickDoton','explosiveKawarimi','explosivePaper','directAttack','headbutt','fallingKick','knee','kumade','taijutsuBlock','teisho','fireball','greatFireball','fireProjectile','waterWall','waterProjectile','windPalm','windProjectile','lightningProjectile','earthProjectile'];
+export const MINATO_TECHNIQUES=MINATO;
+export const MINATO_KITS={
+ 'minato-jonnin':KIT_JONNIN,
+ 'minato-hokage':KIT_HOKAGE,
+ 'minato-guerra':KIT_GUERRA,
+ 'minato':KIT_CANONICO,
+ 'minato-full':KIT_FULL
+};
 
 const versao=(key,n,st,kit,o)=>{
  const {reflexos=false,heroi=false,peso=false,legado=false,det=false,edo=false}=o;
@@ -85,7 +93,7 @@ const versao=(key,n,st,kit,o)=>{
  if(det)passives.push(TXT_DETERMINACAO);
  if(edo)passives.push(TXT_REANIMADO);
  passives.push(TXT_CLONES);
- const T=[...KUNAI_COMMON,...MINATO].filter(t=>!GATED.includes(t.id)||!kit||kit.includes(t.id));
+ const T=selectKit(MINATO,kit,`${key} (${n})`);
  return {key,n,shadowCloneLimit:2,passives,st,T,
   alwaysFirst:true,fieldReflexes:reflexos,kunaiBoost:peso?.2:0,sealDiscount:legado?.2:0,lastStand:det,
   regen:edo?.15:0,reanimado:edo};
@@ -98,7 +106,7 @@ export const minatoVersions=[
  versao('minato-hokage','Minato — Hokage (antes da Kurama)',S_(34000,28000,68000,46000,150000),KIT_HOKAGE,{heroi:true,peso:true,legado:true}),
  // Edo Tensei: HP "Regenerativo" (HP-base 54.400 = 80% do Hokage) e CK "Ilimitado" (exibido assim).
  versao('minato-guerra','Minato — Guerra (Edo Tensei)',S_(27000,22000,54400,37000,1e9),KIT_GUERRA,{heroi:true,edo:true}),
- versao('minato-full','Minato — Full',S_(54000,45000,125000,64000,260000),null,{heroi:true}),
+ versao('minato-full','Minato — Full',S_(54000,45000,125000,64000,260000),KIT_FULL,{heroi:true}),
 ];
 
 export default versao('minato','Minato — Canônico',S_(48000,40000,110000,58000,240000),KIT_CANONICO,{heroi:true,det:true});

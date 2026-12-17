@@ -1,5 +1,6 @@
-import {A,SHAR,MANG,KAI,PREV,SUST,FLOR,GBF,DRG,SUSATK,ESM,GEN_SHAR,KUNAI_COMMON} from '../data/shared/techniques.js';
-const needMang=f=>f.on.mang?0:'Requer Mangekyou Sharingan ativo';
+import {A,SHAR,MANG,KAI,PREV,SUST,FLOR,GBF,DRG,SUSATK,ESM,GEN_SHAR,SHADOW_CLONE,GENERAL_KAI} from '../data/shared/techniques.js';
+import {selectKit} from './kit-utils.js';
+const needMang=f=>f.on.mang?0:'Requer Mangekyou';
 const ITACHI=[
  A('confNeg','Sharingan: Confusão Negativa','A',{ck:3000,atk:0,tg:5,esc:[],genjutsu:true,visual:true,ocular:true,maxTargets:1,desc:'Genjutsu visual de curto alcance. Itachi ativa o Sharingan e confunde um alvo; requer Sharingan desbloqueado.',req:f=>f.on.shar?0:'Requer Sharingan'}),
  {id:'hearing',n:'Sensoriamento Auditivo Instintivo',rk:'A',t:'flag',ck:2000,sensor:true,sensorLevel:1,req:f=>f.eyesClosed?0:'Feche os olhos para usar o Sensoriamento Auditivo Instintivo',desc:'Sensor auditivo por tempo indeterminado: concede reação nível 1 (sem somar com outros níveis), permite perceber presenças mesmo de olhos fechados e evita genjutsus visuais, surpresa e Kawarimi. Abrir os olhos desativa o sensor; o intervalo de 1 turno para reativar ainda não é automatizado.'},
@@ -32,16 +33,28 @@ const TXT_CORVOS='Dispersão em Corvos: uma vez por luta, ao ser atingido por um
 const TXT_VONTADE='Vontade de Ferro: com menos de 40% do HP, todas as técnicas custam 30% menos CK.';
 const TXT_REANIMADO='Corpo Reanimado / Fôlego Inesgotável: na condição de Edo Tensei, seu HP é regenerativo (recupera 15% do HP máximo por turno e não cai de 1 por dano comum). Na prática, um Edo Tensei só pode ser derrotado por selamentos ou ataques ilimitados.';
 
-const ALL_T=[...KUNAI_COMMON,SHAR,MANG,KAI,PREV,...SUST,FLOR,GBF,DRG,SUSATK,ESM,GEN_SHAR,...ITACHI,MASSACRE];
+const ALL_T=[SHADOW_CLONE,GENERAL_KAI,SHAR,MANG,KAI,PREV,...SUST,FLOR,GBF,DRG,SUSATK,ESM,GEN_SHAR,...ITACHI,MASSACRE];
 
 // Kit de técnicas por versão (ids do jogo). Itens da lista que ainda não existem no jogo não aparecem aqui.
-const KIT_CRIANCA=['kunai','taifis','kunaiThrow','generalKai','gbf','flor'];
+const KIT_CRIANCA=['generalKai','gbf','flor'];
 const KIT_ANBU=[...KIT_CRIANCA,'shadowClone','shar','genShar','kai','prev','drg','confNeg','hearing','chakraMask','greatExplodeClone','waterDragon','efemero','nails'];
 const KIT_MASSACRE=[...KIT_ANBU,'mang','tsukuyomi','massacre'];
 const KIT_AKATSUKI=[...KIT_MASSACRE,'sonhoNegro','greatFlame','amaterasuDouble'];
 const KIT_DOENTE=[...KIT_AKATSUKI,'sus1','sus2','sus3','sus4','sus5','susatk','esm','yata','yasaka'];
 const KIT_GUERRA=[...KIT_DOENTE,'izanami'];
-const KIT_CANONICO=['kunai','taifis','kunaiThrow','generalKai','shadowClone','shar','mang','flor','genShar','hearing','greatExplodeClone','waterDragon','kai','gbf','drg','prev','efemero','nails','tsukuyomi','greatFlame','sus1','sus2','sus3','sus4','susatk','esm','amaterasuDouble','izanami','yasaka','yata','massacre'];
+const KIT_CANONICO=['generalKai','shadowClone','shar','mang','flor','genShar','hearing','greatExplodeClone','waterDragon','kai','gbf','drg','prev','efemero','nails','tsukuyomi','greatFlame','sus1','sus2','sus3','sus4','susatk','esm','amaterasuDouble','izanami','yasaka','yata','massacre'];
+const KIT_FULL=['shadowClone','generalKai','shar','mang','kai','prev','sus1','sus2','sus3','sus4','sus5','flor','gbf','drg','susatk','esm','genShar','confNeg','hearing','chakraMask','greatExplodeClone','waterDragon','efemero','nails','tsukuyomi','izanami','sonhoNegro','greatFlame','amaterasuDouble','yata','yasaka','massacre'];
+export const ITACHI_TECHNIQUES=ALL_T;
+export const ITACHI_KITS={
+ 'itachi-crianca':KIT_CRIANCA,
+ 'itachi-anbu':KIT_ANBU,
+ 'itachi-massacre':KIT_MASSACRE,
+ 'itachi-akatsuki':KIT_AKATSUKI,
+ 'itachi-akatsuki-doente':KIT_DOENTE,
+ 'itachi-guerra':KIT_GUERRA,
+ 'itachi':KIT_CANONICO,
+ 'itachi-full':KIT_FULL
+};
 
 const versao=(key,n,st,kit,o)=>{
  const {eco=0,visao=0,fluxo=0,massacre=false,corvos=false,ban=false,ferro=false,edo=false}=o;
@@ -55,7 +68,7 @@ const versao=(key,n,st,kit,o)=>{
  if(ferro)passives.push(TXT_VONTADE);
  if(edo)passives.push(TXT_REANIMADO);
  passives.push(TXT_CLONES);
- const T=kit?ALL_T.filter(t=>kit.includes(t.id)):[...ALL_T];
+ const T=selectKit(ALL_T,kit,`${key} (${n})`);
  return {key,n,shadowCloneLimit:2,passives,st,T,
   banAbility:ban,crowSub:corvos,ckEff:eco,analyticSight:visao,genjutsuFlow:fluxo,ironWill:ferro?.3:0,
   regen:edo?.15:0,reanimado:edo};
@@ -71,7 +84,7 @@ export const itachiVersions=[
  versao('itachi-akatsuki-doente','Itachi — Akatsuki (doente)',S_(34000,15000,26000,38000,95000),KIT_DOENTE,{eco:.25,visao:.20,fluxo:.10,massacre:true,corvos:true,ban:true,ferro:true}),
  // HP "Regenerativo" e CK "Ilimitado": HP-base 30.000 é provisório; CK 1e9 é exibido como "Ilimitado".
  versao('itachi-guerra','Itachi — Guerra (Edo Tensei)',S_(27000,12000,30000,30000,1e9),KIT_GUERRA,{visao:.20,massacre:true,corvos:true,ban:true,edo:true}),
- versao('itachi-full','Itachi — Full',S_(44000,25000,70000,50000,160000),null,{eco:.35,visao:.25,fluxo:.12,massacre:true,corvos:true,ban:true}),
+ versao('itachi-full','Itachi — Full',S_(44000,25000,70000,50000,160000),KIT_FULL,{eco:.35,visao:.25,fluxo:.12,massacre:true,corvos:true,ban:true}),
 ];
 
 export default versao('itachi','Itachi — Canônico',S_(38000,18000,35000,43000,115000),KIT_CANONICO,{eco:.30,visao:.20,fluxo:.10,massacre:true,corvos:true,ban:true,ferro:true});

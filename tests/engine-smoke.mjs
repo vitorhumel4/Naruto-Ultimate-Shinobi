@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 globalThis.setTimeout=()=>0;
-import {CH} from '../js/data/characters.js';
+import {CH,CHARACTER_KIT_REGISTRY} from '../js/data/characters.js';
+import {UNIVERSAL_TECHNIQUES} from '../js/data/shared/techniques.js';
 import {S,mk,reactionOf,why,cooldownOf,cst,canSense,canPerceive,hasVisualContact,banEligible,chk,defOf} from '../js/engine/rules.js';
 import {act,setMode,tick,upkeep} from '../js/engine/effects.js';
 import {endTurn,start,nextTurn,schedule,aiTurn,scoreAiAttack,rankAiAttacks,setBattleSpeed,remainingDelay,resolveExhaustionTieBreak} from '../js/engine/battle.js';
@@ -25,6 +26,38 @@ for (const key of Object.keys(CH)) {
   if(key!=='itachi-crianca')assert(CH[key].T.some(t=>t.id==='shadowClone'),`${key} precisa da técnica comum shadowClone`);
 }
 assert(!CH['itachi-crianca'].T.some(t=>t.id==='shadowClone'),'Itachi Criança não recebe Clones das Sombras, ausentes da ficha');
+{
+  const universalIds=UNIVERSAL_TECHNIQUES.map(t=>t.id);
+  assert.deepEqual(universalIds,['kunai','taifis','kunaiThrow'],'somente kunai, taijutsu e arremesso são compostos globalmente');
+  for(const [character,{catalog,kits}] of Object.entries(CHARACTER_KIT_REGISTRY)){
+    const catalogIds=catalog.map(t=>t.id);
+    assert.equal(new Set(catalogIds).size,catalogIds.length,`${character}: catálogo não pode repetir IDs`);
+    for(const id of universalIds)assert(!catalogIds.includes(id),`${character}: técnica universal ${id} deve ser composta pelo registro central, não copiada no catálogo`);
+    const covered=new Set();
+    for(const [version,ids] of Object.entries(kits)){
+      assert(Array.isArray(ids),`${version}: todo kit deve ser uma lista explícita de IDs`);
+      assert(CH[version],`${version}: a versão declarada no kit precisa existir no registro final`);
+      assert.equal(new Set(ids).size,ids.length,`${version}: kit não pode repetir IDs`);
+      for(const id of ids){assert(catalogIds.includes(id),`${version}: ID ${id} precisa existir no catálogo de ${character}`);covered.add(id)}
+      const expected=[...universalIds,...catalog.filter(t=>ids.includes(t.id)).map(t=>t.id)];
+      const actual=CH[version].T.map(t=>t.id).filter(id=>id!=='rockDome');
+      assert.deepEqual(actual,expected,`${version}: a ficha final deve conter somente universais + IDs declarados no kit`);
+    }
+    for(const id of catalogIds)assert(covered.has(id),`${character}: técnica ${id} não pode ficar fora de todos os kits`);
+  }
+}
+{
+  const ids=key=>new Set(CH[key].T.map(t=>t.id));
+  const jonnin=ids('minato-jonnin'),hokage=ids('minato-hokage'),full=ids('minato-full'),canonical=ids('minato');
+  for(const id of ['ookiiKunai','explosiveKawarimi']){
+    assert(!jonnin.has(id),`Minato Jōnin não deve receber ${id} sem constar na lista da fase`);
+    assert(full.has(id),`Minato Full deve manter o catálogo completo, inclusive ${id}`);
+  }
+  for(const id of ['forca','superLightFoot','rasenganSerial','fourSymbolsSeal'])assert(hokage.has(id),`Minato Hokage herda/adiciona ${id}`);
+  assert(!jonnin.has('forca')&&!jonnin.has('superLightFoot'),'Força Sobre-Humana e Super Luz do Pé começam na fase Hokage');
+  assert(!canonical.has('forca'),'Força Sobre-Humana não pertence ao Minato Canônico');
+  for(const technique of CHARACTER_KIT_REGISTRY.minato.catalog)assert(full.has(technique.id),`Minato Full cobre ${technique.id}`);
+}
 {
   const child=CH['itachi-crianca'],tech=id=>child.T.find(t=>t.id===id);
   assert.deepEqual(child.st,{atk:5500,def:3500,hp:7500,ag:7000,ck:14000},'atributos-base de Itachi Criança permanecem intactos');
@@ -68,7 +101,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
     assert.equal(get(key,id).maxTargets,count,`${key}/${id} deve atingir ${count} alvo(s) segundo a ficha`);
   assert.equal(get('itachi','yasaka').maxTargets,1,'as seis Yasaka Magatamas são quantidade de projéteis/usos, não alvos');
   assert.equal(get('itachi','yasaka').max,6,'Yasaka mantém o limite de seis projéteis/usos');
-  for(const [key,id] of [['shisui','drg'],['itachi','greatFlame'],['naruto','rsh'],['minato','greatFireball']])
+  for(const [key,id] of [['shisui','drg'],['itachi','greatFlame'],['naruto','rsh'],['minato-full','greatFireball']])
     assert.equal(get(key,id).maxTargets??1,1,`${key}/${id} sem número de alvos explícito na ficha usa padrão 1`);
   assert.equal(get('itachi','amaterasuDouble').maxTargets,Infinity,'Camada Dupla em dupla atinge todo o campo');
 }
@@ -793,7 +826,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [f,o]=duel('shisui','naruto');f.h=false;o.h=true;f.diff=2;S.G.order=[0,1];S.G.i=0;
   const random=Math.random;Math.random=()=>0;
   try{aiTurn(f,o)}finally{Math.random=random}
-  assert.equal(f.on.rastro,undefined,'IA Difícil não deve ativar Clones de Rastro sem ataque físico válido/plano');
+  assert.equal(f.on.rastro,5,'IA pode ativar Clones de Rastro porque o Taijutsu físico universal é um ataque válido nesse cenário');
   S.G=null;
 }
 
@@ -922,8 +955,8 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   S.G=null;S.SEL.me='naruto';S.SEL.ai='sasuke';
 }
 {
-  const [p,o]=duel('naruto','minato-hokage');o.h=true;
-  const strike={id:'testMinatoGuard',n:'Golpe de 35 mil',t:'atk',atk:35000,speed:1,esc:[]};
+  const [p,o]=duel('naruto','minato-full');o.h=true;
+  const strike={id:'testMinatoGuard',n:'Golpe de 50 mil',t:'atk',atk:50000,speed:1,esc:[]};
   const choices=escOpts(p,o,strike),coat=choices.find(x=>x.kind==='guard'&&x.tech.id==='colete');
   assert(coat,'Colete deve ser oferecido quando impede o golpe');
   const hp=o.cur.hp,ag=o.cur.ag;attack(p,o,strike);const pending=S.G.pend.opts.find(x=>x.kind==='guard'&&x.tech.id==='colete');
@@ -932,17 +965,17 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   assert(!escOpts(p,o,weak).some(x=>x.kind==='guard'),'não oferecer defesa quando DEF base já impede o golpe');
 }
 {
-  for(const key of ['minato','minato-jonnin','minato-hokage','minato-guerra','minato-full'])assert(CH[key].T.some(t=>t.id==='instantLightningSword'),`${key} deve ter Espada Relâmpago Instantânea`);
-  const [p,o]=duel('minato','naruto'),sword=CH.minato.T.find(t=>t.id==='instantLightningSword');p.on.kunai=99;o.mx.def=1000;o.h=true;
+  for(const key of ['minato-jonnin','minato-hokage','minato-guerra','minato-full'])assert(CH[key].T.some(t=>t.id==='instantLightningSword'),`${key} deve ter Espada Relâmpago Instantânea`);
+  assert(!CH.minato.T.some(t=>t.id==='instantLightningSword'),'Canônico não inclui a Espada Relâmpago Instantânea fora da lista exaustiva da fase');
+  const [p,o]=duel('minato-jonnin','naruto'),sword=CH['minato-jonnin'].T.find(t=>t.id==='instantLightningSword');p.on.kunai=99;o.mx.def=1000;o.h=true;
   assert.equal(why(p,o,sword),'','Espada deve exigir Kunai empunhada e funcionar em curto alcance');
   const opts=escOpts(p,o,sword);assert(opts.some(x=>x.n==='Evasiva'));assert(opts.some(x=>x.n==='Kawarimi'),'Kawarimi explicitamente listado deve funcionar também neste golpe curto');
   const hp=o.cur.hp;attack(p,o,sword);const kaw=S.G.pend.opts.find(x=>x.n==='Kawarimi');assert(kaw);S.G.pend.cb(kaw);assert.equal(o.cur.hp,hp);assert.equal(o.use.kaw,1);assert.equal(o.cur.ck,o.mx.ck-500);
-  const [p2,o2]=duel('minato','naruto');p2.on.kunai=99;o2.h=true;o2.mx.def=1000;const hp2=o2.cur.hp;attack(p2,o2,sword);S.G.pend.cb(null);assert.equal(o2.cur.hp,hp2-(p2.mx.atk+5000),'ATK da espada é ATK Minato + 5.000 da Kunai empunhada');
+  const [p2,o2]=duel('minato-jonnin','naruto');p2.on.kunai=99;o2.h=true;o2.mx.def=1000;const hp2=o2.cur.hp;attack(p2,o2,sword);S.G.pend.cb(null);assert.equal(o2.cur.hp,hp2-(p2.mx.atk+5000),'ATK da espada é ATK Minato + 5.000 da Kunai empunhada');
 }
 {
-  const phases=['minato-hokage','minato-guerra','minato','minato-full'];
+  const phases=['minato-jonnin','minato-hokage','minato-guerra','minato','minato-full'];
   for(const key of phases)assert(CH[key].T.some(t=>t.id==='guidedThunder'),`${key} deve ter Trovão Guiado`);
-  assert(!CH['minato-jonnin'].T.some(t=>t.id==='guidedThunder'),'Jōnin não recebe Trovão Guiado');
   const [p,o]=duel('naruto','minato-hokage');o.h=true;const strike={id:'guidedTest',n:'Ataque frontal',t:'atk',atk:100000,speed:1,esc:[]};
   const opts=escOpts(p,o,strike),guard=opts.find(x=>x.tech?.id==='guidedThunder');assert(guard,'Trovão Guiado deve surgir contra ataque frontal individual');
   assert(!escOpts(p,o,{...strike,id:'fieldwide',maxTargets:Infinity}).some(x=>x.tech?.id==='guidedThunder'),'não pode responder a técnica de campo inteiro');
@@ -1007,13 +1040,13 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const [cloneBreaker,cloneTarget]=duel('minato-hokage','naruto');cloneTarget.cloneCount=1;const cloneHp=cloneTarget.cur.hp;attack(cloneBreaker,cloneTarget,first);assert.equal(cloneTarget.cloneCount,0);assert.equal(cloneTarget.cur.hp,cloneHp);assert(!cloneBreaker.sealFourSymbolsFollowup,'clone intercepta o contato e impede o Card Recipiente');
 }
 {
-  const [p,o]=duel('minato','naruto'),pill=CH.minato.T.find(t=>t.id==='bloodPill');
+  const [p,o]=duel('minato-full','naruto'),pill=CH['minato-full'].T.find(t=>t.id==='bloodPill');
   p.cur.hp=p.mx.hp-5000;p.cur.ag=p.mx.ag-3000;act(p,pill,o);
   assert.equal(p.cur.hp,p.mx.hp);assert.equal(p.cur.ag,p.mx.ag);
   assert.equal(p.use.bloodPill,1);
 }
 {
-  const [p,o]=duel('minato','naruto'),head=CH.minato.T.find(t=>t.id==='headbutt');const hp=p.cur.hp,ag=p.cur.ag;attack(p,o,head);assert.equal(p.cur.hp,hp-500,'Cabeçada custa 500 HP do Minato');assert.equal(p.cur.ag,ag-1000,'Cabeçada custa 1.000 AG');
+  const [p,o]=duel('minato-full','naruto'),head=CH['minato-full'].T.find(t=>t.id==='headbutt');const hp=p.cur.hp,ag=p.cur.ag;attack(p,o,head);assert.equal(p.cur.hp,hp-500,'Cabeçada custa 500 HP do Minato');assert.equal(p.cur.ag,ag-1000,'Cabeçada custa 1.000 AG');
 }
 
 
@@ -1094,21 +1127,21 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   assert.equal(reactionOf(mk('naruto',true,0)),1,'reação base permanece 1');
 }
 {
-  const [attacker,target]=duel('naruto','minato');target.h=true;
+  const [attacker,target]=duel('naruto','minato-full');target.h=true;
   const fire={id:'fireStrike',n:'Ataque de Fogo',t:'atk',atk:60000,tg:15,speed:1,esc:[],elements:['fire']};
   const options=escOpts(attacker,target,fire),wall=options.find(x=>x.tech?.id==='waterWall');assert(wall,'Parede de Água deve ser oferecida após aplicar a fraqueza Fogo contra Água');
   const hp=target.cur.hp;attack(attacker,target,fire);const selected=S.G.pend.opts.find(x=>x.tech?.id==='waterWall');assert(selected);S.G.pend.cb(selected);assert.equal(target.cur.hp,hp,'DEF de Água 50.000 supera ATK de Fogo reduzido a 30.000');
 }
 {
-  const [attacker,target]=duel('naruto','minato'),coat=CH.minato.T.find(t=>t.id==='colete');
-  act(target,coat,attacker);assert.equal(defOf(target),50000,'Colete soma 10.000 à DEF corporal enquanto ativo');
+  const [attacker,target]=duel('naruto','minato-full'),coat=CH['minato-full'].T.find(t=>t.id==='colete');
+  act(target,coat,attacker);assert.equal(defOf(target),55000,'Colete soma 10.000 à DEF corporal enquanto ativo');
   const shieldedHP=target.cur.hp;attack(attacker,target,{id:'hit5',n:'Golpe 5k',t:'atk',atk:5000,speed:1,esc:[]});assert.equal(target.cur.hp,shieldedHP);assert(target.on.colete,'Colete persiste se a potência não supera sua própria DEF');
   target.atk=0;attack(attacker,target,{id:'hit15',n:'Golpe 15k',t:'atk',atk:15000,speed:1,esc:[]});assert(!target.on.colete,'ataque acima da DEF própria do Colete o destrói, mesmo se a DEF base ainda impedir dano');
-  const [a,b]=duel('naruto','minato'),c=CH.minato.T.find(t=>t.id==='colete');act(b,c,a);const hp=b.cur.hp;b.h=true;attack(a,b,CH.naruto.T.find(t=>t.id==='kunaiThrow'));assert(S.G.pend);S.G.pend.cb(null);assert.equal(b.cur.hp,hp-5000,'Arremesso de Kunai atravessa Colete ao ignorar DEF corporal');assert(!b.on.colete,'Kunai especificada como penetrante destrói o Colete');
+  const [a,b]=duel('naruto','minato-full'),c=CH['minato-full'].T.find(t=>t.id==='colete');act(b,c,a);const hp=b.cur.hp;b.h=true;attack(a,b,CH.naruto.T.find(t=>t.id==='kunaiThrow'));assert(S.G.pend);S.G.pend.cb(null);assert.equal(b.cur.hp,hp-5000,'Arremesso de Kunai atravessa Colete ao ignorar DEF corporal');assert(!b.on.colete,'Kunai especificada como penetrante destrói o Colete');
 }
 {
-  const dome=CH.minato.T.find(t=>t.id==='rockDome');assert(dome?.persistentDefense&&dome.defenseLayer==='external','Minato recebe Cúpula de Rocha persistente por possuir Doton');
-  const [attacker,target]=duel('naruto','minato'),ck=target.cur.ck;act(target,dome,attacker);const hp=target.cur.hp;assert.equal(target.cur.ck,ck-2000);tick();assert(target.on.rockDome,'Cúpula não tem manutenção e não expira no tick');
+  const dome=CH['minato-full'].T.find(t=>t.id==='rockDome');assert(dome?.persistentDefense&&dome.defenseLayer==='external','Minato Full recebe Cúpula de Rocha por possuir Doton');
+  const [attacker,target]=duel('naruto','minato-full'),ck=target.cur.ck;act(target,dome,attacker);const hp=target.cur.hp;assert.equal(target.cur.ck,ck-2000);tick();assert(target.on.rockDome,'Cúpula não tem manutenção e não expira no tick');
   attack(attacker,target,{id:'weakHit',n:'Golpe 8k',t:'atk',atk:8000,speed:1,esc:[]});assert.equal(target.cur.hp,hp,'Cúpula bloqueia ataques até DEF 10.000');assert(target.on.rockDome);
   target.atk=0;attack(attacker,target,{id:'breakDome',n:'Golpe 20k',t:'atk',atk:20000,speed:1,esc:[]});assert(!target.on.rockDome,'Cúpula quebra quando o ATK supera sua DEF');assert.equal(target.cur.hp,hp,'ataque que destrói a cúpula ainda pode ser contido pela DEF corporal');
   target.atk=0;act(target,dome,attacker);const hp2=target.cur.hp;target.h=true;attack(attacker,target,{id:'breakDome2',n:'Golpe 50k',t:'atk',atk:50000,speed:1,esc:[]});if(S.G.pend)S.G.pend.cb(null);assert.equal(target.cur.hp,hp2-50000,'após romper a cúpula, o golpe é comparado com a DEF corporal');
@@ -1174,7 +1207,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   const reactionRandom=Math.random;Math.random=()=>0;
   try{assert(opts.includes(aiEsc(target,opts,5000,kunai)),'IA deve escolher uma reação legal à Kunai, sem presumir que evasão é sempre a melhor opção')}
   finally{Math.random=reactionRandom}
-  const [a,b]=duel('sasuke','minato');b.on.rockDome=99;assert.equal(estimateDamage(b,5000,kunai),0,'proteção externa bloqueia Kunai se sua DEF supera o arremesso');
+  const [a,b]=duel('sasuke','minato-full');b.on.rockDome=99;assert.equal(estimateDamage(b,5000,kunai),0,'proteção externa bloqueia Kunai se sua DEF supera o arremesso');
 }
 {
   const [f,o]=duel('naruto','sasuke');f.h=false;f.diff=2;f.turns=1;S.G.order=[0,1];S.G.i=0;
@@ -1261,14 +1294,14 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   assert.equal(target.cur.hp,0,'Corte causa hit kill sem defesa corporal ativa');
   const [a,b]=duel('minato','naruto');a.on.kunai=99;b.baseReaction=5;b.h=true;const opts=escOpts(a,b,cut);assert(opts.some(x=>x.n==='Evasiva'),'Reação 5 oferece Evasiva contra Corte');assert(opts.some(x=>x.n==='Kawarimi'),'Reação 5 oferece Kawarimi contra Corte');
   const [a2,b2]=duel('minato','naruto');a2.on.kunai=99;b2.sus=1;b2.h=true;const hp=b2.cur.hp;attack(a2,b2,cut);assert.equal(b2.cur.hp,hp,'Susanoo ativo impede o hit kill e permite resolução normal');assert.equal(b2.sus,1,'a defesa corporal ativa não é removida pelo hit kill');
-  const [a3,b3]=duel('minato','minato');a3.on.kunai=99;act(b3,CH.minato.T.find(t=>t.id==='rockDome'),a3);const domeHp=b3.cur.hp;attack(a3,b3,cut);assert.equal(domeHp-b3.cur.hp,53000,'Cúpula de Rocha ativa cancela o hit kill; após quebrá-la, dano alternativo é ATK Minato + Kunai (5.000)');assert(b3.cur.hp>0);
+  const [a3,b3]=duel('minato','minato-full');a3.on.kunai=99;act(b3,CH['minato-full'].T.find(t=>t.id==='rockDome'),a3);const domeHp=b3.cur.hp;attack(a3,b3,cut);assert.equal(domeHp-b3.cur.hp,53000,'Cúpula de Rocha ativa cancela o hit kill; após quebrá-la, dano alternativo é ATK Minato + Kunai (5.000)');assert(b3.cur.hp>0);
   const [a4,b4]=duel('minato','minato-guerra');a4.on.kunai=99;attack(a4,b4,cut);assert.equal(b4.cur.hp,0,'Corte ilimitado pode derrotar Edo Tensei');chk();assert.equal(S.G.over,1,'Edo Tensei derrotado por hit kill não regenera');
 }
 {
-  const sword=CH.minato.T.find(t=>t.id==='instantLightningSword');assert(sword,'Espada Relâmpago Instantânea deve estar no catálogo');
-  const [minato,target]=duel('minato','naruto');minato.on.kunai=99;target.mx.def=1;const pocket=minato.hiraishinPocket;target.h=true;attack(minato,target,sword);assert(S.G.pend);S.G.pend.cb(null);assert.equal(minato.hiraishinPocket,pocket-1,'Espada usa a Kunai Hiraishin necessária');assert(target.hiraishinMarkedBy?.[0],'ataque confirmado marca o alvo');
-  const [m2,t2]=duel('minato','naruto');m2.on.kunai=99;t2.h=true;const pocket2=m2.hiraishinPocket,hp=t2.cur.hp;attack(m2,t2,sword);const dodge=S.G.pend.opts.find(x=>x.n==='Evasiva');assert(dodge,'alvo pode escapar da Espada');S.G.pend.cb(dodge);assert.equal(m2.hiraishinPocket,pocket2,'escape impede consumo da Kunai para marcação');assert(!t2.hiraishinMarkedBy?.[0],'escape impede aplicar a marca');assert.equal(t2.cur.hp,hp,'escape impede o dano');
-  const [m3,t3]=duel('minato','minato');m3.on.kunai=99;t3.h=true;act(t3,CH.minato.T.find(x=>x.id==='sensorMinato'),m3);t3.baseReaction=1;const sensorOpts=escOpts(m3,t3,sword);assert(sensorOpts.some(x=>x.kind==='hiraishin-sense-escape'),'sensorial nível 2 oferece opção especial com Reação mínima 2');
+  const sword=CH['minato-jonnin'].T.find(t=>t.id==='instantLightningSword');assert(sword,'Espada Relâmpago Instantânea deve estar no catálogo Jōnin');
+  const [minato,target]=duel('minato-jonnin','naruto');minato.on.kunai=99;target.mx.def=1;const pocket=minato.hiraishinPocket;target.h=true;attack(minato,target,sword);assert(S.G.pend);S.G.pend.cb(null);assert.equal(minato.hiraishinPocket,pocket-1,'Espada usa a Kunai Hiraishin necessária');assert(target.hiraishinMarkedBy?.[0],'ataque confirmado marca o alvo');
+  const [m2,t2]=duel('minato-jonnin','naruto');m2.on.kunai=99;t2.h=true;const pocket2=m2.hiraishinPocket,hp=t2.cur.hp;attack(m2,t2,sword);const dodge=S.G.pend.opts.find(x=>x.n==='Evasiva');assert(dodge,'alvo pode escapar da Espada');S.G.pend.cb(dodge);assert.equal(m2.hiraishinPocket,pocket2,'escape impede consumo da Kunai para marcação');assert(!t2.hiraishinMarkedBy?.[0],'escape impede aplicar a marca');assert.equal(t2.cur.hp,hp,'escape impede o dano');
+  const [m3,t3]=duel('minato-jonnin','minato-jonnin');m3.on.kunai=99;t3.h=true;act(t3,CH['minato-jonnin'].T.find(x=>x.id==='sensorMinato'),m3);t3.baseReaction=1;const sensorOpts=escOpts(m3,t3,sword);assert(sensorOpts.some(x=>x.kind==='hiraishin-sense-escape'),'sensorial nível 2 oferece opção especial com Reação mínima 2');
 }
 {
   const step=CH.minato.T.find(t=>t.id==='hiraishinSecondStep');assert(step,'Segundo Passo deve estar no catálogo');
