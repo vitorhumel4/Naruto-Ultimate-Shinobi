@@ -754,6 +754,15 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   assert.equal(p.sus,0);
 }
 {
+  const [attacker,edo]=duel('naruto','minato-guerra');
+  S.G.lastTech={maxTargets:Infinity};
+  S.G.lastFrom=attacker;
+  edo.cur.hp=0;
+  chk();
+  assert.equal(edo.cur.hp,1,'uma técnica com alvos infinitos, sem selamento ou ataque ilimitado, não derrota Edo Tensei');
+  assert.equal(S.G.over,0,'Edo Tensei permanece na luta após regenerar');
+}
+{
   const [p,o]=duel('itachi','sasuke');
   o.bannedTechniqueId='ras';
   assert.match(why(o,p,CH.naruto.T.find(t=>t.id==='ras')),/Banida/,'técnica selecionada antes do combate fica indisponível');
