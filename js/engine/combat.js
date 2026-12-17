@@ -1,7 +1,7 @@
 // Ataques, escapes, defesas reativas e reações
 import {CH} from '../data/characters.js';
 import {MOD,SUS} from '../data/shared/modes.js';
-import {S,log,val,fmt,defOf,velOf,reactionOf,kunaiMult,usesKunai,lastStandReact,fieldReflex,escList,cst,cooldownOf,chk,why,canPerceive,canSense,loseEye} from './rules.js';
+import {S,log,val,fmt,defOf,velOf,reactionOf,kunaiMult,usesKunai,lastStandReact,fieldReflex,escList,cst,cooldownOf,chk,why,canPerceive,canSense,loseEye,blocksKawarimi} from './rules.js';
 import {act,off} from './effects.js';
 import {elementsOf,compareElementalPower,isCompletelyImmune,nonImmuneElements} from './elements.js';
 import {aiLevelFor} from '../data/ai-levels.js';
@@ -36,7 +36,7 @@ export function escOpts(f,o,t){const r=[],a=attackPowerAgainst(f,o,t),cost=Math.
  if(o.on.surprised||!perceived)return r;
  const speed=t.speed||1,requiredReaction=speed+(CH[f.key].improvisoPuro&&t.surprise?1:0)+lastStandReact(f),canReact=reactionOf(o)+fieldReflex(o,a)>=requiredReaction;
  if(t.hiraishinStep){if(reactionOf(o)>=4&&velOf(o)>=4)r.push({n:'Perceber o teleporte — Reação 4 + Velocidade 4',kind:'hiraishin-step-escape',desc:'O Segundo Passo pode ser interrompido se o alvo cumprir os dois requisitos.'});return r}
- if(o.immobilizedThisTurn)return [...r,...defenseOpts(o,f,a,t).filter(x=>x.tech&&(x.tech.instant||x.tech.noSeals))];
+ if(o.immobilizedThisTurn)return Object.assign([...r,...defenseOpts(o,f,a,t).filter(x=>x.tech&&(x.tech.instant||x.tech.noSeals))],{kawBlocked:r.kawBlocked});
  if(t.specificGenjutsuEscapes){
   if(o.eyesClosed||o.eyesLost>=2||o.on.eyesClosed||o.on.blind||o.on.byakuganKai||o.on.twoRinnegan||o.rinneganEyes>=2||o.on.beastTelepathy)r.push({n:'Evitar pelas condições de escape da ficha',kind:'genjutsu-escape'});
   if(o.on.shar&&CH[o.key].T.some(x=>x.id=='kai')&&o.cur.ck>t.ck+1)r.push({n:'Sharingan: Genjutsu no Kai',kind:'genjutsu-kai',cost:t.ck+1,desc:`O Kai precisa superar ${fmt(t.ck)} CK de poder do Genjutsu.`});
@@ -49,11 +49,11 @@ export function escOpts(f,o,t){const r=[],a=attackPowerAgainst(f,o,t),cost=Math.
 	 for(const e of escList(f,t)){
 	  if(e=='ev'){if(escapePrerequisitesMet&&canReact&&o.cur.ag>agc)r.push({n:'Evasiva',cost:0,ag:agc,kind:'escape'})}
 	  else if(e=='cint'){if(escapePrerequisitesMet&&canReact&&t.tg<=15&&o.cur.ck>cost)r.push({n:'Cintilação',cost,kind:'escape'})}
-	  else if(e=='kaw'){if(escapePrerequisitesMet&&canReact&&(t.tg>=10||t.allowCloseKawarimi)&&(o.use.kaw||0)<5&&o.cur.ck>500)r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'})}
+	  else if(e=='kaw'){if(escapePrerequisitesMet&&canReact&&(t.tg>=10||t.allowCloseKawarimi)&&(o.use.kaw||0)<5&&o.cur.ck>500){if(blocksKawarimi(f,o,t))r.kawBlocked=true;else r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'})}}
 	  else if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(o.key=='shisui'?1:0);if(escapePrerequisitesMet&&canReact&&velOf(o)>=need&&(!t.requiresSensorForEscape||canSense(o,t.escapeSensorLevel||1)))r.push({n:'Velocidade '+e.slice(1),cost:0,kind:'escape'})}
   else if(e=='air'&&o.position=='air')r.push({n:'Voo já ativo',cost:0,kind:'air-escape',desc:'Só funciona contra técnicas que listam explicitamente o voo como escape.'})
  }
- if(t.tg>=10&&(o.use.kaw||0)<5&&o.cur.ck>500&&canReact&&!r.some(x=>x.n=='Kawarimi'))r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'});
+ if(t.tg>=10&&(o.use.kaw||0)<5&&o.cur.ck>500&&canReact&&!r.some(x=>x.n=='Kawarimi')){if(blocksKawarimi(f,o,t))r.kawBlocked=true;else r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'})}
  if(!t.genjutsu&&canReact&&o.on.kunai&&t.weapon&&t.ranged&&o.cur.ag>500)r.push({n:'Bloqueio da Kunai',cost:0,ag:500,kind:'block',desc:'Bloqueia apenas armamentos comuns arremessados, como Kunai e Shuriken.'});
  if(!t.genjutsu||t.susanooDefense)r.push(...defenseOpts(o,f,a,t));
  if(t.armament&&o.on.mantoZero&&canReact){const roar=CH[o.key].T.find(q=>q.id=='megaRoar');if(roar&&o.cur.ck>roar.ck&&(o.cd[roar.id]||0)<=0)r.push({n:'Mega Rugido — defesa frontal',kind:'mega-roar-block',tech:roar,cost:roar.ck,desc:'O Manto de Zero Caudas bloqueia projéteis de armamento; custa CK 5.000 e inicia 1 turno de recarga.'})}return r}
@@ -84,6 +84,7 @@ export function attack(f,o,t){const G=S.G;if(t.nailsParalysis&&(o.nailsImmunityT
  const end=()=>{S.render();if(supplementary){if(!f.h)S.schedule(()=>{if(!chk()&&S.continueTurn)S.continueTurn()},700);return}S.schedule(()=>{if(!chk())S.endTurn()},700)};
  if(t.t=='disc'){const d=1+Math.floor(Math.random()*8);log(0,`Discurso: rolou ${d} (precisa ≤6).`);if(d<=6){G.over=1;G.winnerSlot=G.P.indexOf(f);G.msg=`${f.n} convenceu ${o.n} e vence por W.O.!`;log(1,G.msg);recordAdaptiveMatch(G,S.SEL);S.render();return}return end()}
 	 const at=attackPowerAgainst(f,o,t),opts=escOpts(f,o,t);let clonesResolved=false;
+	 if(opts.kawBlocked)log(0,`${f.n} bloqueia o Kawarimi de ${o.n} com ${f.on.hearing?'o Sensoriamento Auditivo':f.on.mang?'o Mangekyou Sharingan':'o Sharingan'}.`);
  if(!t.genjutsu&&(t.maxTargets||1)>1&&o.cloneCount){const intercepted=Math.min(o.cloneCount,t.maxTargets);o.cloneCount-=intercepted;clonesResolved=true;log(0,`${o.n}: ${intercepted} Clone${intercepted>1?'s':''} das Sombras recebem alvos próprios da técnica e desaparecem. Restam ${o.cloneCount}.`);markVisualEvent(G,'clone-break',f,o,t);if(intercepted>=t.maxTargets){log(0,`${t.n} atingiu somente clones.`);return end()}}
  if(t.genjutsu&&t.maxTargets&&o.cloneCount){const intercepted=Math.min(o.cloneCount,t.maxTargets);o.cloneCount-=intercepted;clonesResolved=true;log(0,`${o.n}: ${intercepted} Clone${intercepted>1?'s':''} das Sombras ${intercepted>1?'recebem':'recebe'} o Genjutsu e desaparecem. Restam ${o.cloneCount}.`);markVisualEvent(G,'clone-break',f,o,t);if(intercepted>=t.maxTargets){log(0,`${t.n} foi interceptada pelos clones.`);return end()}}
  if(t.susanooDefense&&o.sus>=4){log(0,`${o.n} já está protegido pelo Susanoo Corpo Completo; Izanami não o atinge.`);markVisualEvent(G,'blocked',f,o,t);return end()}
