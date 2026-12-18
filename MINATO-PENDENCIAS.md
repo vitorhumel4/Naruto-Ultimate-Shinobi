@@ -44,10 +44,11 @@
 
 **Regra anterior preservada:** o Hiraishin defensivo continua custando 5.000 CK por fuga, exige perceber o ataque, não testa Reação e tem limite combinado de 6 usos. As marcas não removem kunais que já estejam preparadas no campo; a Espada Relâmpago, especificamente, consome uma Kunai Hiraishin do bolso ao acertar.
 
-- **Jōnin (11):** Corte do Raijin Voador, Espada Relâmpago Instantânea, Raijin Voador (técnica básica; teleporte ofensivo ainda pendente), Raijin Voador: Nível 2, Raijin Voador: Trovão Guiado, Selamento do Contrato, Formação do Trovão Voador, Rotação Mútua Instantânea do Raijin Voador, Invocação: Sapos, Kunai do Raijin Voador e Sino. O Deslocamento Instantâneo existente é Shunshin; não é Hiraishin.
-- **Hokage (13):**
-  - Corte de Ar Celestial Tipo Zero, Espaço-Tempo: Rajada Rasengan e Rajada Rasengan;
-  - Formação dos Quatro Sóis Vermelhos, Fórmula do Selo de Oito Trigramas e Selo de Quatro Símbolos;
+- **Jōnin (1):**
+ - Invocação: Sapos 
+
+- **Hokage (8):**
+  - Formação dos Quatro Sóis Vermelhos, Fórmula do Selo de Oito Trigramas
   - Movimento de Pinça, Técnica de Apagar Memória e Transferência de Chakra;
   - Flash Furacão do Espaço-Tempo, Super Flash Espiral, Super Rasengan Gigante e o Pedestal de Cerimônia.
 - **Guerra (18):**
