@@ -829,6 +829,55 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
   assert.equal(f.on.rastro,5,'IA pode ativar Clones de Rastro porque o Taijutsu físico universal é um ataque válido nesse cenário');
   S.G=null;
 }
+{
+  const [f,o]=duel('shisui','naruto'),rastro=CH.shisui.T.find(t=>t.id==='rastro');
+  f.sus=1;
+  assert.equal(why(f,o,rastro),'','Susanoo Costela é compatível com Clones de Rastro');
+  act(f,rastro,o);
+  assert.equal(f.on.rastro,5,'Rastro inicia com duração de cinco turnos');
+  assert.equal(f.cloneCount,0,'os 15 clones de Rastro não usam cloneCount dos Clones das Sombras');
+  for(let remaining=4;remaining>=1;remaining--){tick();assert.equal(f.on.rastro,remaining,`Rastro permanece ativo com ${remaining} turno(s)`);assert.equal(f.cd.rastro,undefined,'não há recarga antes da expiração')}
+  tick();assert.equal(f.on.rastro,undefined,'Rastro expira depois de cinco ciclos completos');assert.equal(f.cd.rastro,5,'a recarga começa após a expiração sem perder um turno');assert.match(why(f,o,rastro),/Recarga/);
+  for(let remaining=4;remaining>=1;remaining--){tick();assert.equal(f.cd.rastro,remaining,'cinco turnos completos de recarga são contados após a expiração')}
+  tick();assert.equal(f.cd.rastro,0);assert.equal(why(f,o,rastro),'','Rastro volta a ficar disponível ao fim da recarga');
+  S.G=null;
+}
+{
+  const [f,o]=duel('shisui','naruto'),rastro=CH.shisui.T.find(t=>t.id==='rastro'),skeleton=CH.shisui.T.find(t=>t.id==='sus2');
+  f.sus=2;assert.match(why(f,o,rastro),/Susanoo Esqueleto/,'Rastro não pode ser ativado com Susanoo Esqueleto');
+  f.sus=1;assert.equal(why(f,o,rastro),'','Rastro pode ser ativado com Susanoo Costela');act(f,rastro,o);
+  assert.match(why(f,o,skeleton),/coexistir/,'não se pode subir para Susanoo Esqueleto enquanto Rastro está ativo');
+  S.G=null;
+}
+{
+  const [f,o]=duel('shisui','itachi'),probe={id:'rastroProbe',n:'Ataque de Rastro',t:'atk',atk:1000,speed:1,esc:[]};
+  f.on.rastro=5;o.baseReaction=2;o.speed=3;
+  assert.equal(escOpts(f,o,probe).filter(x=>x.kind==='escape').length,0,'sem Sensorial ativo, Velocidade/Reação não bastam para escapar de Rastro');
+  o.on.hearing=99;
+  assert(escOpts(f,o,probe).some(x=>x.kind==='escape'&&x.n==='Velocidade 3'),'Sensorial nível 1, Reação 2 e Velocidade 3 satisfazem o escape-base');
+  const bind={...probe,id:'rastroBind',atk:100000,controlledTurns:1};f.turns=1;o.on.hearing=undefined;
+  assert.match(why(f,o,bind),/alvo não possui escape válido/,'a trapaça de primeiro turno reconhece que falta o Sensorial exigido por Rastro');
+  o.on.hearing=99;assert.equal(why(f,o,bind),'','a validação de primeiro turno aceita a imobilização quando o alvo cumpre o escape-base');
+  S.G=null;
+}
+{
+  const [f,o]=duel('shisui','minato');f.on.rastro=5;o.baseReaction=2;o.speed=3;
+  const stronger={id:'rastroStrong',n:'Ataque com escape forte',t:'atk',atk:1000,speed:1,esc:['v4'],escapeRequiresSensor:true,escapeSensorLevel:2,escapeMinReaction:3};
+  o.on.sensorMinato=99;
+  assert.equal(escOpts(f,o,stronger).filter(x=>x.kind==='escape').length,0,'Sensorial 2 não substitui Reação 3 e Velocidade 4 exigidas pela técnica');
+  o.baseReaction=3;assert.equal(escOpts(f,o,stronger).filter(x=>x.kind==='escape').length,0,'Reação 3 sem Velocidade 4 não satisfaz o escape específico');
+  o.speed=4;assert(escOpts(f,o,stronger).some(x=>x.kind==='escape'&&x.n==='Velocidade 4'),'os requisitos mais fortes da técnica prevalecem sobre a base de Rastro');
+  S.G=null;
+}
+{
+  const [f,o]=duel('shisui','itachi');f.on.rastro=5;o.baseReaction=2;o.speed=3;o.eyesClosed=true;o.on.hearing=99;
+  const visual={id:'rastroVisual',n:'Genjutsu visual',t:'atk',atk:0,ck:1000,speed:1,esc:[],genjutsu:true,specificGenjutsuEscapes:true};
+  o.on.hearing=undefined;assert.equal(escOpts(f,o,visual).filter(x=>x.kind==='genjutsu-escape').length,0,'olhos fechados não bastam sem Sensorial durante Rastro');
+  o.on.hearing=99;assert(escOpts(f,o,visual).some(x=>x.kind==='genjutsu-escape'),'olhos fechados continuam como propriedade específica, somados a Sensorial/Reação/Velocidade de Rastro');
+  o.eyesClosed=false;assert.equal(escOpts(f,o,visual).filter(x=>x.kind==='genjutsu-escape').length,0,'a condição específica de olhos fechados continua necessária');
+  o.cloneCount=1;act(f,{id:'testMassacre',n:'Massacre de teste',t:'massacre'},o);assert.equal(o.cloneCount,0);assert.equal(f.on.rastro,5,'dissipar Clones das Sombras não dissipa os 15 Clones de Rastro');
+  S.G=null;
+}
 
 
 {

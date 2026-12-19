@@ -31,6 +31,6 @@ export function upkeep(f){const l=[];for(const id in f.on){const u=MOD[id]?MOD[i
  for(const[id,u,n]of l){const hp=u.hp||0;if((hp&&f.cur.hp<=hp)||(u.ck&&f.cur.ck<=u.ck)){off(f,id);if(id=='prev')f.cd.prev=3;log(0,`${n} de ${f.n} se desfaz por falta de recursos.`)}
   else{f.cur.hp-=hp;if(u.ck)f.cur.ck-=u.ck}}
 }
-export function tick(){const G=S.G;for(const f of G.P){for(const id in f.on)if(f.on[id]<99){if(--f.on[id]<=0){off(f,id);log(0,`${FLAG[id]?.n||MOD[id]?.n||id} de ${f.n} terminou.`)}}
+export function tick(){const G=S.G;for(const f of G.P){for(const id in f.on)if(f.on[id]<99){if(--f.on[id]<=0){off(f,id);if(id=='rastro')f.cd.rastro=6;log(0,`${FLAG[id]?.n||MOD[id]?.n||id} de ${f.n} terminou.`)}}
  for(const k in f.cd)if(f.cd[k]>0)f.cd[k]--}
  G.round++;if(G.round>40){const[a,b]=G.P,pa=a.cur.hp/a.mx.hp,pb=b.cur.hp/b.mx.hp;G.over=1;G.round=40;G.winnerSlot=pa==pb?null:pa>pb?0:1;G.msg=pa==pb?'Empate: limite de 40 rodadas.':(pa>pb?a:b).n+' vence por pontos (maior % de HP após 40 rodadas).';log(1,G.msg);recordAdaptiveMatch(G,S.SEL);S.render()}}

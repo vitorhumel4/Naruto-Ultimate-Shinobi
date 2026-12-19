@@ -30,7 +30,22 @@ export const blocksKawarimi=(attacker,defender,t={})=>!!attacker.on.hearing||(!!
 export function reactionOf(f){let r=f.baseReaction??1;if(f.eyesLost<2)for(const k in f.on){if(k=='shar')r=Math.max(r,3);if(k=='mang'||k=='prev')r=Math.max(r,4);if(MOD[k]&&MOD[k].react)r=Math.max(r,MOD[k].react)}return Math.max(r,advancedSensorLevel(f))}
 export function hasNature(f,nature){return CH[f.key].T.some(t=>t.id!==`rockDome`&&elementsOf(t).includes(nature))}
 export const upOf=t=>t.up||(t.t=='mode'&&MOD[t.id]?.up)||(t.t=='flag'&&FLAG[t.id]?.up)||(t.t=='sus'&&SUS[t.s]?.up)||null;
-export const escList=(f,t)=>f.on.rastro&&CH[f.key].rastroUser&&t.t=='atk'&&t.fis&&t.esc.length?['v4']:t.esc||[];
+export const rastroEscapeActive=(f,t)=>!!(f?.on?.rastro&&CH[f.key]?.rastroUser&&t?.t=='atk');
+export function rastroEscapeReady(attacker,target,t={},escapeCode=''){
+ if(!rastroEscapeActive(attacker,t))return true;
+ const reactionNeed=Math.max(2,t.escapeMinReaction||0,(t.speed||1)+(CH[attacker.key].improvisoPuro&&t.surprise?1:0)+lastStandReact(attacker));
+ const sensorNeed=Math.max(1,(t.escapeRequiresSensor||t.requiresSensorForEscape)?(t.escapeSensorLevel||1):1);
+ const escapeSpeed=/^v[1-7]$/.test(escapeCode)?Number(escapeCode.slice(1)):0;
+ const speedNeed=Math.max(3,t.escapeSpeed||0,escapeSpeed)-(CH[target.key].corpoCintilante?1:0);
+ return canSense(target,sensorNeed,attacker)&&reactionOf(target)>=reactionNeed&&velOf(target)>=speedNeed;
+}
+export const escList=(f,t)=>{
+ const listed=t.esc||[];
+ if(!rastroEscapeActive(f,t))return listed;
+ const speed=Math.max(3,t.escapeSpeed||0,...listed.map(e=>/^v[1-7]$/.test(e)?Number(e.slice(1)):0));
+ const base=`v${speed}`;
+ return listed.includes(base)?listed:[...listed,base];
+};
 export const cst=(f,t,k)=>{const ch=CH[f.key];let v=(t[k]||0)*(t.t=='clone'?(t.count||1):1);
  if(k=='ck'){let m=1;if(ch.sealDiscount&&(t.seal||t.sealDiscountEligible))m-=ch.sealDiscount;if(ch.ckEff&&(t.genjutsu||t.ocular||t.mg))m-=ch.ckEff;if(ch.ironWill&&f.cur.hp<f.mx.hp*.4)m-=ch.ironWill;v*=Math.max(.2,m)}
  return Math.round(v)};
@@ -42,17 +57,19 @@ export function canPerceive(attacker,defender,t={}){const obstructed=hiddenPosit
 export function hasVisualContact(f,o,t={}){if(t.visualBypass||t.id=='koto')return true;if(f.eyesLost>=2||o.eyesLost>=2||f.eyesClosed||o.eyesClosed||f.on.blind||o.on.blind||f.on.blinded||o.on.blinded||f.on.visualBlocked||o.on.visualBlocked)return false;const blocked=new Set(['underground','dome','water','giant']);if(blocked.has(f.position)||blocked.has(o.position))return false;if((f.position=='air')!==(o.position=='air'))return false;return true}
 function hasListedEscapeNow(attacker,target,t){
  const power=val(t.atk,attacker)+(t.fis?attacker.mx.atk:0),agCost=Math.max(2000,Math.round(power*.03)),ckCost=Math.max(1000,Math.round(power*.03));
- if(!canPerceive(attacker,target,t)||reactionOf(target)+fieldReflex(target,power)<(t.speed||1)+lastStandReact(attacker))return false;
+ const rastro=rastroEscapeActive(attacker,t);
+ if((!canPerceive(attacker,target,t)&&!(rastro&&t.specificGenjutsuEscapes))||reactionOf(target)+fieldReflex(target,power)<(t.speed||1)+lastStandReact(attacker)||(rastro&&!rastroEscapeReady(attacker,target,t)))return false;
+ if(rastro&&t.specificGenjutsuEscapes){const specific=target.eyesClosed||target.eyesLost>=2||target.on.eyesClosed||target.on.blind||target.on.byakuganKai||target.on.twoRinnegan||target.rinneganEyes>=2||target.on.beastTelepathy||(target.on.shar&&CH[target.key].T.some(q=>q.id=='kai')&&target.cur.ck>t.ck+1)||(target.on.byakugan&&CH[target.key].T.some(q=>q.id=='byakuganKai')&&target.cur.ck>t.ck+1);return !!specific}
  for(const e of escList(attacker,t)){
-  if(e=='ev'&&(CH[target.key].passosLeves||target.cur.ag>agCost))return true;
-  if(e=='cint'&&t.tg<=15&&target.cur.ck>ckCost)return true;
-	  if(e=='kaw'&&!blocksKawarimi(attacker,target,t)&&(t.tg>=10||t.allowCloseKawarimi)&&(target.use.kaw||0)<5&&target.cur.ck>500)return true;
-  if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(CH[target.key].corpoCintilante?1:0);if(velOf(target)>=need&&(!t.requiresSensorForEscape||canSense(target,t.escapeSensorLevel||1)))return true}
-  if(e=='air'&&target.position=='air')return true;
+  if(e=='ev'&&(CH[target.key].passosLeves||target.cur.ag>agCost)&&rastroEscapeReady(attacker,target,t,e))return true;
+  if(e=='cint'&&t.tg<=15&&target.cur.ck>ckCost&&rastroEscapeReady(attacker,target,t,e))return true;
+	  if(e=='kaw'&&!blocksKawarimi(attacker,target,t)&&(t.tg>=10||t.allowCloseKawarimi)&&(target.use.kaw||0)<5&&target.cur.ck>500&&rastroEscapeReady(attacker,target,t,e))return true;
+	  if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(CH[target.key].corpoCintilante?1:0);if(velOf(target)>=need&&(!t.requiresSensorForEscape||canSense(target,t.escapeSensorLevel||1))&&rastroEscapeReady(attacker,target,t,e))return true}
+	  if(e=='air'&&target.position=='air'&&rastroEscapeReady(attacker,target,t,e))return true;
  }
-		 if(!blocksKawarimi(attacker,target,t)&&(t.tg>=10||t.allowCloseKawarimi)&&(target.use.kaw||0)<5&&target.cur.ck>500)return true;
-	 if(t.commonKaiEscape&&CH[target.key].T.some(q=>q.genjutsuKai)&&target.cur.ck>=t.ck)return true;
-	 if(t.requiresSensorForEscape&&canSense(target,t.escapeSensorLevel||1)&&velOf(target)>=(t.escapeSpeed||1))return true;
+			 if(!blocksKawarimi(attacker,target,t)&&(t.tg>=10||t.allowCloseKawarimi)&&(target.use.kaw||0)<5&&target.cur.ck>500&&rastroEscapeReady(attacker,target,t,'kaw'))return true;
+		 if(t.commonKaiEscape&&CH[target.key].T.some(q=>q.genjutsuKai)&&target.cur.ck>=t.ck&&rastroEscapeReady(attacker,target,t))return true;
+		 if(t.requiresSensorForEscape&&canSense(target,t.escapeSensorLevel||1)&&velOf(target)>=(t.escapeSpeed||1)&&rastroEscapeReady(attacker,target,t))return true;
 	 if(!t.ignoreExternal&&[...CH[target.key].T,...(target.copiedTechniques||[])].some(q=>q.persistentDefense&&q.defenseLayer=='external'&&target.on[q.id]&&(q.guardDef||0)>=power))return true;
  if(target.sus&&SUS[target.sus].d>=power)return true;
  return false;
@@ -75,9 +92,11 @@ export function why(f,o,t){
  if(t.t=='flag'&&(t.ocular||t.sensorLevel)&&f.on[t.id]&&!t.sensorPulse)return'';
  if(f.immobilizedThisTurn&&!t.instant&&!t.noSeals)return'Imobilizado: só pode usar técnica instantânea ou sem selos';
  if(t.ocular&&f.eyesLost>=2)return'Cego: não pode usar técnicas oculares';
- if(t.eyeSide&&f.eyes[t.eyeSide]===false)return'Olho '+t.eyeSide+' perdido';
- if((f.use.izanami||0)>0&&t.mg&&!t.izanami&&t.id!='mang')return'Após o primeiro Izanami, as demais técnicas do Mangekyō estão bloqueadas';
- if(t.t=='sus'&&f.mangEyeLost)return'Perdeu um Mangekyō; não pode usar Susanoo';
+	 if(t.eyeSide&&f.eyes[t.eyeSide]===false)return'Olho '+t.eyeSide+' perdido';
+	 if((f.use.izanami||0)>0&&t.mg&&!t.izanami&&t.id!='mang')return'Após o primeiro Izanami, as demais técnicas do Mangekyō estão bloqueadas';
+	 if(t.id=='rastro'&&f.sus>=2)return'Clones de Rastro não podem ser usados com Susanoo Esqueleto ou forma superior';
+	 if(t.t=='sus'&&t.s>=2&&f.on.rastro)return'Susanoo Esqueleto ou forma superior não pode coexistir com Clones de Rastro';
+	 if(t.t=='sus'&&f.mangEyeLost)return'Perdeu um Mangekyō; não pode usar Susanoo';
  if(t.grp){if(f.on[t.id])return'';const x=Object.keys(f.on).find(k=>MOD[k]&&CH[f.key].T.some(q=>q.id==k&&q.grp));if(x)return'Desative '+MOD[x].n+' antes'}
  if(t.t=='equip'&&f.on[t.id])return'Já equipada';
  if(t.t=='clone'&&f.cloneCount+(t.count||1)>f.cloneLimit)return`Limite: ${f.cloneLimit} Clones das Sombras`;
@@ -98,7 +117,7 @@ export function why(f,o,t){
  if(t.requiresMantoZero&&!f.on.mantoZero)return'Requer Manto de Zero Caudas ativo';
   if(f.turns<=1){if(t.t1===false)return'Trapaça no 1º turno';
   if(t.t=='atk'&&t.controlledTurns&&o){const power=val(t.atk,f)+(t.fis?f.mx.atk:0),bodyCanWithstand=!t.directHp&&!t.passDef&&!t.piercesBodyArmor&&power<=defOf(o);if(!bodyCanWithstand&&!hasListedEscapeNow(f,o,t))return'Trapaça no 1º turno: o alvo não possui escape válido para esta imobilização'}
-  if(t.t=='atk'){const e=escList(f,t);if(e.length==0||e.every(x=>/^v([3-9])/.test(x)))return'Trapaça no 1º turno: sem escape possível'}}
+  if(t.t=='atk'){const e=escList(f,t),onlyHighVelocity=e.length==0||e.every(x=>/^v([3-9])/.test(x));if(rastroEscapeActive(f,t)?!o||!hasListedEscapeNow(f,o,t):onlyHighVelocity)return'Trapaça no 1º turno: sem escape possível'}}
 	 if(t.requiresShortRange&&o&&(distantPosition(f)||distantPosition(o))&&!f.hiraishinRangeAdvantage)return'Requer curto alcance; alguém está fora do alcance próximo';
  if(t.visual&&!hasVisualContact(f,o,t))return'Sem contato visual para esta técnica';
  if((t.t=='atk'||t.t=='disc')&&o&&hiddenPosition(o)&&!canSense(f,t.requiredTargetSensorLevel||1,o))return'Requer um sensorial para localizar o oponente oculto';

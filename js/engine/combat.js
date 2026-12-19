@@ -1,7 +1,7 @@
 // Ataques, escapes, defesas reativas e reações
 import {CH} from '../data/characters.js';
 import {MOD,SUS} from '../data/shared/modes.js';
-import {S,log,val,fmt,defOf,velOf,reactionOf,kunaiMult,usesKunai,lastStandReact,fieldReflex,escList,cst,cooldownOf,chk,why,canPerceive,canSense,loseEye,blocksKawarimi} from './rules.js';
+import {S,log,val,fmt,defOf,velOf,reactionOf,kunaiMult,usesKunai,lastStandReact,fieldReflex,escList,cst,cooldownOf,chk,why,canPerceive,canSense,loseEye,blocksKawarimi,rastroEscapeActive,rastroEscapeReady} from './rules.js';
 import {act,off} from './effects.js';
 import {elementsOf,compareElementalPower,isCompletelyImmune,nonImmuneElements} from './elements.js';
 import {aiLevelFor} from '../data/ai-levels.js';
@@ -30,30 +30,33 @@ function hiraishinUnavailable(o){return !!(o.mentalControlThisTurn||o.mentalCont
 function hiraishinOption(o,t){if(t.clearsHiraishinTerrain||!o.key.startsWith('minato')||!(o.hiraishinTerrain>0)||(o.hiraishinUses||0)>=6||o.cur.ck<=5000||hiraishinUnavailable(o))return null;return{n:'Hiraishin defensivo — teleporte instantâneo',kind:'hiraishin',cost:5000,desc:`Fuga instantânea sem teste de Reação; ${6-(o.hiraishinUses||0)}/6 usos restantes. Exige terreno preparado e que Minato perceba o ataque; não funciona sob incapacitação mental.`}}
 function clearHiraishinTerrain(){for(const f of S.G.P){const count=f.hiraishinTerrain||0;if(count){f.hiraishinTerrain=0;log(0,`${f.n}: técnica de campo inteiro destrói ${count} kunai do Hiraishin ainda preparadas; ${f.hiraishinPocket||0} permanecem no bolso.`)}}}
 export function attackPowerAgainst(f,o,t={}){const raw=Math.round((val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&usesKunai(f,t)?t.kunaiBonus:0))*kunaiMult(f,t));if(!t.splitDamageWithClones)return raw;const targets=Number.isFinite(t.maxTargets)?Math.max(1,Math.floor(t.maxTargets)):1,clones=Math.max(0,o?.cloneCount||0);if(clones>=targets)return 0;return clones?Math.round(raw/targets):raw}
-export function escOpts(f,o,t){const r=[],a=attackPowerAgainst(f,o,t),cost=Math.max(1000,Math.round(a*.03)),agc=Math.max(2000,Math.round(a*.03)),escapePrerequisitesMet=(!t.escapeRequiresSensor||canSense(o,t.escapeSensorLevel||1,f))&&reactionOf(o)>=(t.escapeMinReaction||0);
+export function escOpts(f,o,t){const r=[],a=attackPowerAgainst(f,o,t),cost=Math.max(1000,Math.round(a*.03)),agc=Math.max(2000,Math.round(a*.03)),rastro=rastroEscapeActive(f,t),rastroReady=!rastro||rastroEscapeReady(f,o,t),escapePrerequisitesMet=(!t.escapeRequiresSensor||canSense(o,t.escapeSensorLevel||1,f))&&reactionOf(o)>=Math.max(t.escapeMinReaction||0,rastro?2:0)&&rastroReady;
  if(t.sealFourSymbolsFinish)return r;
- const perceived=canPerceive(f,o,t),hiraishin=perceived?hiraishinOption(o,t):null;if(hiraishin)r.push(hiraishin);
- if(o.on.surprised||!perceived)return r;
- const speed=t.speed||1,requiredReaction=speed+(CH[f.key].improvisoPuro&&t.surprise?1:0)+lastStandReact(f),canReact=reactionOf(o)+fieldReflex(o,a)>=requiredReaction;
- if(t.hiraishinStep){if(reactionOf(o)>=4&&velOf(o)>=4)r.push({n:'Perceber o teleporte — Reação 4 + Velocidade 4',kind:'hiraishin-step-escape',desc:'O Segundo Passo pode ser interrompido se o alvo cumprir os dois requisitos.'});return r}
- if(o.immobilizedThisTurn)return Object.assign([...r,...defenseOpts(o,f,a,t).filter(x=>x.tech&&(x.tech.instant||x.tech.noSeals))],{kawBlocked:r.kawBlocked});
- if(t.specificGenjutsuEscapes){
-  if(o.eyesClosed||o.eyesLost>=2||o.on.eyesClosed||o.on.blind||o.on.byakuganKai||o.on.twoRinnegan||o.rinneganEyes>=2||o.on.beastTelepathy)r.push({n:'Evitar pelas condições de escape da ficha',kind:'genjutsu-escape'});
-  if(o.on.shar&&CH[o.key].T.some(x=>x.id=='kai')&&o.cur.ck>t.ck+1)r.push({n:'Sharingan: Genjutsu no Kai',kind:'genjutsu-kai',cost:t.ck+1,desc:`O Kai precisa superar ${fmt(t.ck)} CK de poder do Genjutsu.`});
-  if(o.on.byakugan&&CH[o.key].T.some(x=>x.id=='byakuganKai')&&o.cur.ck>t.ck+1)r.push({n:'Byakugan no Kai',kind:'genjutsu-kai',cost:t.ck+1,desc:`O Kai precisa superar ${fmt(t.ck)} CK de poder do Genjutsu.`});
-  return r;
- }
- if(t.genjutsu){const rank={C:1,B:2,A:3};if(!t.izanami&&rank[t.rk]!==undefined&&CH[o.key].T.some(q=>q.genjutsuKai)&&o.cur.ck>=t.ck)r.push({n:'Kai (Genjutsu - Cancelar)',kind:'genjutsu-kai-exact',cost:t.ck,desc:`Cancela Genjutsu até Rank A; custa exatamente ${fmt(t.ck)} CK.`});if(t.izanami||t.susanooDefense)r.push(...defenseOpts(o,f,a,t));return r}
-	 if(t.commonKaiEscape&&CH[o.key].T.some(q=>q.genjutsuKai)&&o.cur.ck>=t.ck)r.push({n:'Kai comum — evitar Paralisia dos Pregos',kind:'common-kai-escape',cost:t.ck,desc:`Custa ${fmt(t.ck)} CK e evita o ataque dos Pregos.`});
-	 if(t.markHiraishinOnHit&&canSense(o,2)&&reactionOf(o)>=2)r.push({n:'Sensorial nível 2 + Reação 2 — perceber o selo',kind:'hiraishin-sense-escape',desc:'Percebe a tentativa de marcação e evita o ataque antes de o selo ser aplicado.'});
-	 for(const e of escList(f,t)){
-	  if(e=='ev'){const evAg=CH[o.key].passosLeves?0:agc;if(escapePrerequisitesMet&&canReact&&o.cur.ag>evAg)r.push({n:'Evasiva',cost:0,ag:evAg,kind:'escape'})}
-	  else if(e=='cint'){if(escapePrerequisitesMet&&canReact&&t.tg<=15&&o.cur.ck>cost)r.push({n:'Cintilação',cost,kind:'escape'})}
-	  else if(e=='kaw'){if(escapePrerequisitesMet&&canReact&&(t.tg>=10||t.allowCloseKawarimi)&&(o.use.kaw||0)<5&&o.cur.ck>500){if(blocksKawarimi(f,o,t))r.kawBlocked=true;else r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'})}}
-	  else if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(CH[o.key].corpoCintilante?1:0);if(escapePrerequisitesMet&&canReact&&velOf(o)>=need&&(!t.requiresSensorForEscape||canSense(o,t.escapeSensorLevel||1)))r.push({n:'Velocidade '+e.slice(1),cost:0,kind:'escape'})}
-  else if(e=='air'&&o.position=='air')r.push({n:'Voo já ativo',cost:0,kind:'air-escape',desc:'Só funciona contra técnicas que listam explicitamente o voo como escape.'})
- }
- if(t.tg>=10&&(o.use.kaw||0)<5&&o.cur.ck>500&&canReact&&!r.some(x=>x.n=='Kawarimi')){if(blocksKawarimi(f,o,t))r.kawBlocked=true;else r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'})}
+	 const perceived=canPerceive(f,o,t),hiraishin=perceived&&rastroReady?hiraishinOption(o,t):null;if(hiraishin)r.push(hiraishin);
+	 if(o.on.surprised)return r;
+	 const speed=t.speed||1,requiredReaction=Math.max(t.escapeMinReaction||0,rastro?2:0,speed+(CH[f.key].improvisoPuro&&t.surprise?1:0)+lastStandReact(f)),canReact=reactionOf(o)+fieldReflex(o,a)>=requiredReaction;
+	 if(t.hiraishinStep){if(perceived&&reactionOf(o)>=4&&velOf(o)>=4)r.push({n:'Perceber o teleporte — Reação 4 + Velocidade 4',kind:'hiraishin-step-escape',desc:'O Segundo Passo pode ser interrompido se o alvo cumprir os dois requisitos.'});return r}
+	 if(o.immobilizedThisTurn){if(!perceived)return r;return Object.assign([...r,...defenseOpts(o,f,a,t).filter(x=>x.tech&&(x.tech.instant||x.tech.noSeals))],{kawBlocked:r.kawBlocked})}
+	 if(t.specificGenjutsuEscapes){
+	  if(!rastro||rastroReady){
+	   if(o.eyesClosed||o.eyesLost>=2||o.on.eyesClosed||o.on.blind||o.on.byakuganKai||o.on.twoRinnegan||o.rinneganEyes>=2||o.on.beastTelepathy)r.push({n:'Evitar pelas condições de escape da ficha',kind:'genjutsu-escape'});
+	   if(o.on.shar&&CH[o.key].T.some(x=>x.id=='kai')&&o.cur.ck>t.ck+1)r.push({n:'Sharingan: Genjutsu no Kai',kind:'genjutsu-kai',cost:t.ck+1,desc:`O Kai precisa superar ${fmt(t.ck)} CK de poder do Genjutsu.`});
+	   if(o.on.byakugan&&CH[o.key].T.some(x=>x.id=='byakuganKai')&&o.cur.ck>t.ck+1)r.push({n:'Byakugan no Kai',kind:'genjutsu-kai',cost:t.ck+1,desc:`O Kai precisa superar ${fmt(t.ck)} CK de poder do Genjutsu.`});
+	  }
+	  return r;
+	 }
+	 if(!perceived)return r;
+	 if(t.genjutsu){const rank={C:1,B:2,A:3};if((!rastro||rastroReady)&&!t.izanami&&rank[t.rk]!==undefined&&CH[o.key].T.some(q=>q.genjutsuKai)&&o.cur.ck>=t.ck)r.push({n:'Kai (Genjutsu - Cancelar)',kind:'genjutsu-kai-exact',cost:t.ck,desc:`Cancela Genjutsu até Rank A; custa exatamente ${fmt(t.ck)} CK.`});if(rastro&&escapePrerequisitesMet&&canReact)for(const e of escList(f,t))if(/^v[1-7]$/.test(e)&&rastroEscapeReady(f,o,t,e))r.push({n:'Velocidade '+e.slice(1),cost:0,kind:'escape'});if(t.izanami||t.susanooDefense)r.push(...defenseOpts(o,f,a,t));return r}
+		 if(t.commonKaiEscape&&CH[o.key].T.some(q=>q.genjutsuKai)&&o.cur.ck>=t.ck&&(!rastro||rastroReady))r.push({n:'Kai comum — evitar Paralisia dos Pregos',kind:'common-kai-escape',cost:t.ck,desc:`Custa ${fmt(t.ck)} CK e evita o ataque dos Pregos.`});
+	 if(t.markHiraishinOnHit&&canSense(o,2)&&reactionOf(o)>=2&&rastroReady)r.push({n:'Sensorial nível 2 + Reação 2 — perceber o selo',kind:'hiraishin-sense-escape',desc:'Percebe a tentativa de marcação e evita o ataque antes de o selo ser aplicado.'});
+	for(const e of escList(f,t)){
+	  if(e=='ev'){const evAg=CH[o.key].passosLeves?0:agc;if(escapePrerequisitesMet&&canReact&&o.cur.ag>evAg&&rastroEscapeReady(f,o,t,e))r.push({n:'Evasiva',cost:0,ag:evAg,kind:'escape'})}
+	  else if(e=='cint'){if(escapePrerequisitesMet&&canReact&&t.tg<=15&&o.cur.ck>cost&&rastroEscapeReady(f,o,t,e))r.push({n:'Cintilação',cost,kind:'escape'})}
+	  else if(e=='kaw'){if(escapePrerequisitesMet&&canReact&&(t.tg>=10||t.allowCloseKawarimi)&&(o.use.kaw||0)<5&&o.cur.ck>500&&rastroEscapeReady(f,o,t,e)){if(blocksKawarimi(f,o,t))r.kawBlocked=true;else r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'})}}
+	  else if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(CH[o.key].corpoCintilante?1:0);if(escapePrerequisitesMet&&canReact&&velOf(o)>=need&&(!t.requiresSensorForEscape||canSense(o,t.escapeSensorLevel||1))&&rastroEscapeReady(f,o,t,e))r.push({n:'Velocidade '+e.slice(1),cost:0,kind:'escape'})}
+	  else if(e=='air'&&o.position=='air'&&(!rastro||escapePrerequisitesMet&&canReact&&rastroEscapeReady(f,o,t,e)))r.push({n:'Voo já ativo',cost:0,kind:'air-escape',desc:'Só funciona contra técnicas que listam explicitamente o voo como escape.'})
+	}
+	 if(t.tg>=10&&(o.use.kaw||0)<5&&o.cur.ck>500&&canReact&&escapePrerequisitesMet&&rastroEscapeReady(f,o,t,'kaw')&&!r.some(x=>x.n=='Kawarimi')){if(blocksKawarimi(f,o,t))r.kawBlocked=true;else r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'})}
  if(!t.genjutsu&&canReact&&o.on.kunai&&t.weapon&&t.ranged&&o.cur.ag>500)r.push({n:'Bloqueio da Kunai',cost:0,ag:500,kind:'block',desc:'Bloqueia apenas armamentos comuns arremessados, como Kunai e Shuriken.'});
  if(!t.genjutsu||t.susanooDefense)r.push(...defenseOpts(o,f,a,t));
  if(t.armament&&o.on.mantoZero&&canReact){const roar=CH[o.key].T.find(q=>q.id=='megaRoar');if(roar&&o.cur.ck>roar.ck&&(o.cd[roar.id]||0)<=0)r.push({n:'Mega Rugido — defesa frontal',kind:'mega-roar-block',tech:roar,cost:roar.ck,desc:'O Manto de Zero Caudas bloqueia projéteis de armamento; custa CK 5.000 e inicia 1 turno de recarga.'})}return r}
