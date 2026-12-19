@@ -20,6 +20,24 @@ export const BALANCE = Object.freeze({
     })
   }),
   versions: Object.freeze({
+    // Shisui Criança: técnicas de escala adulta reduzidas aos atributos da fase (ATK 5.000 / HP 8.500).
+    'shisui-crianca': Object.freeze({
+      techniques: Object.freeze({
+        gbf: Object.freeze({
+          atk: 9000,
+          ck: 4500,
+          desc: 'Grande Bola de Fogo de Shisui Criança: ATK 9.000, custa 4.500 CK, até 15 alvos; escapa com Cintilação ou defesa equivalente.'
+        }),
+        kunaiThrow: Object.freeze({
+          atk: 2500,
+          desc: 'Arremesso de Kunai de Shisui Criança: causa 2.500 de dano direto no HP e ignora a DEF corporal; Evasiva ou Kawarimi podem evitar, e defesas externas continuam válidas.'
+        }),
+        tantoStrike: Object.freeze({
+          atk: 6000,
+          desc: 'Golpe de Tantō de Shisui Criança: 6.000 de ATK somados ao ATK base (5.000), custa 2.000 AG, um alvo e curto alcance; Evasiva evita. Exige a Tantō empunhada.'
+        })
+      })
+    }),
     'itachi-crianca': Object.freeze({
       techniques: Object.freeze({
         gbf: Object.freeze({

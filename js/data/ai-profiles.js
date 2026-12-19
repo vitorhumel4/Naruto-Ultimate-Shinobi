@@ -39,6 +39,12 @@ export const AI_PROFILES = Object.freeze({
     'Ativa Sharingan, usa mobilidade para sondar e prioriza genjutsu de controle; conserva Koto e opções custosas para ameaça alta.',
     ['shar','seg'],{genjutsu:0.2}
   ),
+  'shisui-crianca': profile(
+    ['shar','rastro','tantoStrike'],0.4,60,0.62,0.6,
+    {clones:0.5,controle:0.3,defesa:0.5,genjutsu:0.1,surpresa:0.78,taijutsu:0.75},
+    'Empunha a Tantō, ativa Sharingan e Clones de Rastro cedo e luta de perto; guarda a Grande Bola de Fogo e a Shuriken V.D.M.S para abrir distância ou ameaça maior.',
+    ['tanto','shar'],{}
+  ),
   itachi: profile(
     ['shar','genShar','massacre'],0.82,75,0.3,0.88,
     {clones:0.4,controle:0.92,defesa:0.8,genjutsu:0.95,surpresa:0.8,taijutsu:0.35},
@@ -134,6 +140,7 @@ export const AI_PROFILE_REVIEW = Object.freeze({
   sasuke:Object.freeze(['A fronteira numérica entre ameaça Alta/Crítica é uma calibração operacional; técnicas Mangekyō e Susanoo não são assinaturas.']),
   'naruto-waves':Object.freeze(['Manto de Zero Caudas foi tratado como trunfo por seu grande aumento temporário de atributos; confirmar limiar 65/100. Jutsu Sexy permanece sujeito a gênero e requisitos.']),
   'sasuke-academy':Object.freeze(['Grande Bola de Fogo está em assinatura por ser marcante nesta versão, embora classificada como trunfo; confirmar se a exceção de assinatura deve permitir uso cedo.']),
+  'shisui-crianca':Object.freeze(['A ficha não lista Mangekyō nem genjutsu; o perfil é de combate físico com Tantō. Confirmar se a Shuriken V.D.M.S deve ficar fora da assinatura.']),
   shisui:Object.freeze(['Koto ficou fora da assinatura por ser recurso excepcional de uso único; confirmar se deve ser assinatura apesar do limiar alto.']),
   itachi:Object.freeze(['Massacre é uma passiva acionável sob condições de clones; foi mantida como assinatura.']),
   'itachi-crianca':Object.freeze(['A ficha não possui ativação Sharingan; não foi inventada técnica para cumprir a tendência geral de Itachi. Confirmar se a versão deve ter Sharingan no catálogo.']),

@@ -62,12 +62,12 @@ function usefulActivation(f,o,q,T){
   if(q.t=='clone'){const threats=CH[o.key].T.some(t=>t.genjutsu||((t.maxTargets||1)>1));return threats&&f.cloneCount<Math.min(2,f.cloneLimit)&&f.cur.ck-(q.ck||500)>f.mx.ck*.35}
   if(q.t=='massacre')return o.cloneCount>0&&o.cloneDef<=5000;
   if(q.hiraishinPrep)return f.hiraishinTerrain<=0&&f.hiraishinPocket>0&&f.hiraishinUses<6&&CH[o.key].T.some(t=>t.t=='atk'&&!t.clearsHiraishinTerrain&&!why(o,f,t)&&(estimateDamage(f,attackPowerAgainst(o,f,t),t)>0||t.genjutsu&&(t.controlledTurns||t.vulnerableTurns||t.izanami)));
-  if(q.id=='rastro')return T.some(t=>t.t=='atk'&&t.fis&&!why(f,o,t))&&f.key=='shisui'&&velOf(o)<(o.key=='shisui'?3:4);
+  if(q.id=='rastro')return T.some(t=>t.t=='atk'&&t.fis&&!why(f,o,t))&&CH[f.key].rastroUser&&velOf(o)<(CH[o.key].corpoCintilante?3:4);
   if(q.copyTechnique)return !!f.observedElementalTechnique&&f.copyUsedTurn!==f.turns;
   if(q.id=='shar'&&f.key=='sasuke-waves'&&CH[o.key].T.some(isCopyableElementalTechnique))return true;
   if(q.ocular||q.id=='shar')return T.some(t=>t.genjutsu&&!why({...f,on:{...f.on,[q.id]:99}},o,t));
   const fake={...f,mx:{...f.mx},cur:{...f.cur},on:{...f.on},cd:{...f.cd},use:{...f.use}};
-  if(q.t=='mode')setMode(fake,q.id,1);else if(q.t=='sus')fake.sus=q.s;else if(q.t=='equip')fake.on.kunai=99;else if(q.t=='flag')fake.on[q.id]=99;else return false;
+  if(q.t=='mode')setMode(fake,q.id,1);else if(q.t=='sus')fake.sus=q.s;else if(q.t=='equip')fake.on[q.equipFlag||'kunai']=99;else if(q.t=='flag')fake.on[q.id]=99;else return false;
   return T.some(t=>t.t=='atk'&&!t.genjutsu&&!t.controlledTurns&&(!why(fake,o,t))&&(why(f,o,t)||estimateDamage(o,attackPowerAgainst(f,o,t),t)<=0&&estimateDamage(o,attackPowerAgainst(fake,o,t),t)>0));
 }
 

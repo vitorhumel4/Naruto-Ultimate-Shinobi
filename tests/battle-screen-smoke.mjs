@@ -16,23 +16,39 @@ for (const asset of Object.values(BATTLE_ASSETS.characters)) {
   if (asset.portraitFallback) assert(existsSync(asset.portraitFallback), `retrato reserva deve existir: ${asset.portraitFallback}`);
   if (asset.sprite) assert(existsSync(asset.sprite), `sprite mapeado deve existir: ${asset.sprite}`);
 }
+const S_='imagens/sprites/';
 for (const [key, path] of Object.entries({
-  naruto: 'imagens/sprites/naruto-full-sprite.png',
-  'naruto-waves': 'imagens/sprites/naruto-kid-sprites.png',
-  sasuke: 'imagens/sprites/sasuke-full-sprite.png',
-  'sasuke-academy': 'imagens/sprites/sasuke-academia-sprite.png',
-  'sasuke-waves': 'imagens/sprites/sasuke-academia-sprite.png',
-  itachi: 'imagens/sprites/itachi.png',
-  shisui: 'imagens/sprites/shisui.png',
+  naruto: S_+'naruto-full-sprite.png',
+  'naruto-waves': S_+'naruto-kid-sprites.png',
+  sasuke: S_+'sasuke-full-sprite.png',
+  'sasuke-academy': S_+'sasuke-academia-sprite.png',
+  'sasuke-waves': S_+'sasuke-waves-sprite.png',
+  shisui: S_+'shisui.png',
+  'shisui-crianca': S_+'shisui-crianca-sprite.png',
+  itachi: S_+'itachi-akatsuki-sprite.png',
+  'itachi-crianca': S_+'itachi-crianca.png',
+  'itachi-anbu': S_+'itachi-anbu-sprite.png',
+  'itachi-massacre': S_+'itachi-massacre-sprite.png',
+  'itachi-akatsuki': S_+'itachi-akatsuki-sprite.png',
+  'itachi-akatsuki-doente': S_+'itachi-doente-sprite.png',
+  'itachi-guerra': S_+'itachi-guerra-sprite.png',
+  'itachi-full': S_+'itachi-full-sprite.png',
+  minato: S_+'minato-sprite.png',
+  'minato-jonnin': S_+'minato-jonin-sprite.png',
+  'minato-hokage': S_+'minato-hokage-sprite.png',
+  'minato-guerra': S_+'minato-edo-sprite.png',
+  'minato-full': S_+'minato-hokage-sprite.png',
+})) assert.equal(BATTLE_ASSETS.characters[key].sprite, path, `${key} deve usar o sprite local correto`);
+for (const [key, path] of Object.entries({
   minato: 'imagens/minato.png',
   'minato-jonnin': 'imagens/minato-jonin.png',
   'minato-hokage': 'imagens/minato-hokage.png',
   'minato-guerra': 'imagens/minato-edo.png',
   'minato-full': 'imagens/Minato-full.png',
-})) {
-  const field = key.startsWith('minato') ? 'portrait' : 'sprite';
-  assert.equal(BATTLE_ASSETS.characters[key][field], path, `${key} deve usar o asset local correto`);
-}
+  'shisui-crianca': 'imagens/shisui-crianca.png',
+})) assert.equal(BATTLE_ASSETS.characters[key].portrait, path, `${key} deve usar o retrato local correto`);
+assert.equal(BATTLE_ASSETS.characters['minato-full'].sprite, BATTLE_ASSETS.characters['minato-hokage'].sprite, 'Minato Hokage e Full compartilham o mesmo sprite');
+for (const key of ids) assert(BATTLE_ASSETS.characters[key].sprite, `${key} precisa ter sprite conectado`);
 
 const player = mk('minato', true, 1);
 const opponent = mk('itachi', false, 1);
@@ -111,7 +127,15 @@ assert.equal(sound.toggle(), false, 'botão deve conseguir silenciar o jogo');
 assert.equal(sound.toggle(), true, 'botão deve conseguir reativar o jogo');
 for (const label of ['Ativações', 'Armamentos', 'Modos', 'Invocações', 'Jutsus ofensivos', 'Jutsus defensivos', 'Jutsus suplementares'])
   assert(html.includes(label), `categoria deve estar presente: ${label}`);
-assert(html.includes('placeholder-shinobi.svg'), 'sprite nulo deve cair no placeholder local');
+const originalMinatoSprite = BATTLE_ASSETS.characters.minato.sprite;
+let placeholderView;
+try {
+  BATTLE_ASSETS.characters.minato.sprite = null;
+  placeholderView = view({});
+} finally {
+  BATTLE_ASSETS.characters.minato.sprite = originalMinatoSprite;
+}
+assert(placeholderView.includes('placeholder-shinobi.svg'), 'sprite nulo deve cair no placeholder local');
 
 player.izanamiSkip = 1;
 const skipped = view({activeTab: 'offensive'});

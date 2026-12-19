@@ -25,6 +25,7 @@ function currentStates(f) {
   if (f.hiraishinMarkedBy && Object.values(f.hiraishinMarkedBy).some(Boolean)) states.push('Marcado pelo Selo Hiraishin');
   if (f.hiraishinFollowup) states.push('Segundo Passo · escolha um ataque neste turno');
   if (f.hiraishinRangeAdvantage) states.push('Posicionado junto à marca Hiraishin');
+  if (f.sealFourSymbolsFollowup) states.push('Selo de Quatro Símbolos · use Card Recipiente agora');
   if (f.key.startsWith('minato')) {
     if (f.hiraishinTerrain > 0) states.push(`Terreno Hiraishin · ${f.hiraishinTerrain} kunai`);
     states.push(`Kunais do Hiraishin no bolso · ${f.hiraishinPocket || 0}`);
@@ -118,6 +119,12 @@ function actionDetails(t, f) {
   for (const [key, label] of [['ck', 'CK'], ['ag', 'AG'], ['hp', 'HP']]) {
     if (t[key]) costs.push(`${label} ${fmt(cst(f, t, key))}`);
   }
+  const observation = t.copyTechnique ? f.observedElementalTechnique : null;
+  const observedDetails = observation ? [
+    observation.technique?.n ? `Técnica observada ${observation.technique.n}` : '',
+    observation.sourceName ? `Usuário ${observation.sourceName}` : '',
+    Number.isFinite(observation.ckPaid) ? `CK ${fmt(observation.ckPaid)} da técnica observada` : '',
+  ].filter(Boolean) : [];
   const rawPower = val(t.atk, f) + (t.fis ? f.mx.atk : 0) + (t.kunaiBonus && usesKunai(f, t) ? t.kunaiBonus : 0);
   const power = (t.atk || t.fis || t.kunaiBonus) ? (t.hitKill ? `Hit kill · dano alternativo ${fmt(Math.round(rawPower * kunaiMult(f, t)))}` : `ATK ${fmt(Math.round(rawPower * kunaiMult(f, t)))}`) : '';
   const hiraishinCount = t.hiraishinPrep ? `Preparar ${t.count || 1} kunai` : '';
@@ -125,7 +132,7 @@ function actionDetails(t, f) {
   const maintenance = upkeep ? ['ck', 'hp', 'ag'].filter(key => upkeep[key]).map(key => `${key.toUpperCase()} ${fmt(upkeep[key])}/turno`).join(' · ') : '';
   const cooldownDefault = {S: 1, SS: 2, SSS: 3}[t.rk];
   const cooldown = t.t === 'atk' && cooldownDefault ? `Recarga ${t.cd ?? cooldownDefault} turno(s)` : '';
-  const stats = [`Rank ${t.rk}`, power, hiraishinCount, costs.length ? `Custo ${costs.join(' · ')}` : '', maintenance ? `Manutenção ${maintenance}` : '', t.persistentDefense ? 'Defesa persistente' : '', cooldown].filter(Boolean);
+  const stats = [`Rank ${t.rk}`, power, hiraishinCount, ...observedDetails, costs.length ? `Custo ${costs.join(' · ')}` : '', maintenance ? `Manutenção ${maintenance}` : '', t.persistentDefense ? 'Defesa persistente' : '', cooldown].filter(Boolean);
   return stats;
 }
 
@@ -145,7 +152,7 @@ function hiraishinPrepChooser(G, f, prep) {
 }
 
 function buildActionPanel({G, me, ai, activeTab, selectedTechniqueId}) {
-  const T = CH[me.key].T;
+  const T = [...CH[me.key].T, ...(me.copiedTechniques || [])];
   const clone = T.find(t => t.t === 'clone');
   const hiraishinPrep = T.find(t => t.hiraishinPrep);
   const eyeControl = me.eyesLost < 2 ? `<button type="button" class="eye-control" onclick="toggleEyes()">${me.eyesClosed ? 'Abrir os olhos' : 'Fechar os olhos'}</button>` : '';
@@ -184,7 +191,8 @@ function buildActionPanel({G, me, ai, activeTab, selectedTechniqueId}) {
   else if (!items.length) intro = '<p class="category-empty">Nenhuma técnica desta categoria está cadastrada para esta fase.</p>';
   const reactiveText = currentCategory.id === 'defensive' && reactionsOnly.length ? `<div class="reaction-only-note"><b>Defesas reativas</b><span>${reactionsOnly.map(t => esc(t.n)).join(' · ')}. As opções surgem conforme o golpe e os requisitos reais do motor.</span></div>` : '';
   const activationControls = showActivationControls ? `${cloneChooser(G, me, clone)}${hiraishinPrepChooser(G, me, hiraishinPrep)}${eyeControl}` : '';
-  return `<section class="action-dock" aria-label="Ações do turno"><div class="action-dock__heading"><div><span class="panel-eyebrow">TURNO DO JOGADOR</span><h2>Escolha uma ação</h2></div><span class="action-dock__hint">Selecione, revise e confirme</span></div><nav class="category-tabs" aria-label="Categorias de técnicas">${tabs}</nav><div class="actions-content"><div class="action-browser"><div class="action-browser__scroll">${activationControls}${intro}${entries || (!intro ? '<p class="category-empty">Nenhuma técnica nesta categoria.</p>' : '')}${reactiveText}</div></div><aside class="action-preview">${preview}</aside></div></section>`;
+  const sealNotice = me.sealFourSymbolsFollowup ? '<p class="category-empty">Selo de Quatro Símbolos em andamento: use Card Recipiente neste turno</p>' : '';
+  return `<section class="action-dock" aria-label="Ações do turno"><div class="action-dock__heading"><div><span class="panel-eyebrow">TURNO DO JOGADOR</span><h2>Escolha uma ação</h2></div><span class="action-dock__hint">Selecione, revise e confirme</span></div><nav class="category-tabs" aria-label="Categorias de técnicas">${tabs}</nav><div class="actions-content"><div class="action-browser"><div class="action-browser__scroll">${sealNotice}${activationControls}${intro}${entries || (!intro ? '<p class="category-empty">Nenhuma técnica nesta categoria.</p>' : '')}${reactiveText}</div></div><aside class="action-preview">${preview}</aside></div></section>`;
 }
 
 function logPanel(G, expanded) {
@@ -198,11 +206,11 @@ function footer(G, current, me, selectedTechniqueId, logExpanded, soundEnabled) 
     controls.push(`<button type="button" class="footer-control" onclick="togglePause()">${G.paused ? 'Retomar' : 'Pausar'}</button>`);
     controls.push(`<label class="speed-control"><span>Velocidade</span><select onchange="setSpeed(this.value)"><option value="1" ${G.speed === 1 ? 'selected' : ''}>1×</option><option value="2" ${G.speed === 2 ? 'selected' : ''}>2×</option><option value="4" ${G.speed === 4 ? 'selected' : ''}>4×</option></select></label>`);
   }
-  if (!G.over && current === me && me.h && !G.pend && !me.izanamiSkip && !me.hiraishinFollowup) controls.push('<button type="button" class="footer-control footer-control--end" onclick="pass()">Encerrar turno</button>');
+  if (!G.over && current === me && me.h && !G.pend && !me.izanamiSkip && !me.hiraishinFollowup && !me.sealFourSymbolsFollowup) controls.push('<button type="button" class="footer-control footer-control--end" onclick="pass()">Encerrar turno</button>');
   controls.push(`<button type="button" class="footer-control footer-control--sound" aria-pressed="${soundEnabled}" onclick="toggleSound()">Som ${soundEnabled ? 'ligado' : 'desligado'}</button>`);
   controls.push(`<button type="button" class="footer-control footer-control--log" aria-expanded="${logExpanded}" onclick="toggleBattleLog()">${logExpanded ? 'Recolher log' : 'Expandir log'}</button>`);
   if (G.over) controls.push('<button type="button" class="footer-control footer-control--end" onclick="newDuel()">Novo duelo</button>');
-  const status = G.over ? G.msg : G.paused ? 'Partida pausada' : current.h && current.hiraishinFollowup ? 'Segundo Passo em andamento: escolha um ataque para concluir' : current.h ? 'Sua vez: escolha uma técnica e confirme' : G.cpuMode ? `Vez da CPU · ${current.n}` : `Aguarde · ${current.n}`;
+  const status = G.over ? G.msg : G.paused ? 'Partida pausada' : current.h && current.hiraishinFollowup ? 'Segundo Passo em andamento: escolha um ataque para concluir' : current.h && current.sealFourSymbolsFollowup ? 'Selo de Quatro Símbolos: use Card Recipiente agora' : current.h ? 'Sua vez: escolha uma técnica e confirme' : G.cpuMode ? `Vez da CPU · ${current.n}` : `Aguarde · ${current.n}`;
   return `<footer class="battle-footer"><p class="battle-footer__status">${esc(status)}</p><div class="battle-footer__controls">${controls.join('')}</div></footer>`;
 }
 

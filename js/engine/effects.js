@@ -16,7 +16,7 @@ export function act(f,t,o){const G=S.G;const visualKind=t.t=='sus'?'susanoo':t.t
  if(t.t=='flag'&&(t.ocular||t.sensorLevel)&&f.on[t.id]&&!t.sensorPulse){off(f,t.id);log(0,`${f.n} desativa ${t.n}.`);return}
  for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
  f.use[t.id]=(f.use[t.id]||0)+1;
- if(t.t=='equip'){f.on.kunai=99;log(0,`${f.n} empunha uma Kunai. Agilidade −${t.ag}.`)}
+ if(t.t=='equip'){f.on[t.equipFlag||'kunai']=99;log(0,`${f.n} empunha ${t.equipLabel||'uma Kunai'}. Agilidade −${t.ag}.`)}
  else if(t.t=='clone'){const count=t.count||1;f.cloneCount+=count;log(0,`${f.n} cria ${count} Clone${count>1?'s':''} das Sombras. Clones em campo: ${f.cloneCount}/${f.cloneLimit}. Chakra −${t.ck*count}.`)}
  else if(t.t=='sus'){f.sus=t.s;log(0,`${f.n} ativa ${t.n}.${t.chatDesc||t.desc?' '+(t.chatDesc||t.desc):''}`)}
  else if(t.t=='mode'){setMode(f,t.id,1,t.modeDuration);log(0,`${f.n} ativa ${t.n}.${t.chatDesc||t.desc?' '+(t.chatDesc||t.desc):''}`)}

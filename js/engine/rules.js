@@ -30,7 +30,7 @@ export const blocksKawarimi=(attacker,defender,t={})=>!!attacker.on.hearing||(!!
 export function reactionOf(f){let r=f.baseReaction??1;if(f.eyesLost<2)for(const k in f.on){if(k=='shar')r=Math.max(r,3);if(k=='mang'||k=='prev')r=Math.max(r,4);if(MOD[k]&&MOD[k].react)r=Math.max(r,MOD[k].react)}return Math.max(r,advancedSensorLevel(f))}
 export function hasNature(f,nature){return CH[f.key].T.some(t=>t.id!==`rockDome`&&elementsOf(t).includes(nature))}
 export const upOf=t=>t.up||(t.t=='mode'&&MOD[t.id]?.up)||(t.t=='flag'&&FLAG[t.id]?.up)||(t.t=='sus'&&SUS[t.s]?.up)||null;
-export const escList=(f,t)=>f.on.rastro&&f.key=='shisui'&&t.t=='atk'&&t.fis&&t.esc.length?['v4']:t.esc||[];
+export const escList=(f,t)=>f.on.rastro&&CH[f.key].rastroUser&&t.t=='atk'&&t.fis&&t.esc.length?['v4']:t.esc||[];
 export const cst=(f,t,k)=>{const ch=CH[f.key];let v=(t[k]||0)*(t.t=='clone'?(t.count||1):1);
  if(k=='ck'){let m=1;if(ch.sealDiscount&&(t.seal||t.sealDiscountEligible))m-=ch.sealDiscount;if(ch.ckEff&&(t.genjutsu||t.ocular||t.mg))m-=ch.ckEff;if(ch.ironWill&&f.cur.hp<f.mx.hp*.4)m-=ch.ironWill;v*=Math.max(.2,m)}
  return Math.round(v)};
@@ -44,10 +44,10 @@ function hasListedEscapeNow(attacker,target,t){
  const power=val(t.atk,attacker)+(t.fis?attacker.mx.atk:0),agCost=Math.max(2000,Math.round(power*.03)),ckCost=Math.max(1000,Math.round(power*.03));
  if(!canPerceive(attacker,target,t)||reactionOf(target)+fieldReflex(target,power)<(t.speed||1)+lastStandReact(attacker))return false;
  for(const e of escList(attacker,t)){
-  if(e=='ev'&&target.cur.ag>agCost)return true;
+  if(e=='ev'&&(CH[target.key].passosLeves||target.cur.ag>agCost))return true;
   if(e=='cint'&&t.tg<=15&&target.cur.ck>ckCost)return true;
 	  if(e=='kaw'&&!blocksKawarimi(attacker,target,t)&&(t.tg>=10||t.allowCloseKawarimi)&&(target.use.kaw||0)<5&&target.cur.ck>500)return true;
-  if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(target.key=='shisui'?1:0);if(velOf(target)>=need&&(!t.requiresSensorForEscape||canSense(target,t.escapeSensorLevel||1)))return true}
+  if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(CH[target.key].corpoCintilante?1:0);if(velOf(target)>=need&&(!t.requiresSensorForEscape||canSense(target,t.escapeSensorLevel||1)))return true}
   if(e=='air'&&target.position=='air')return true;
  }
 		 if(!blocksKawarimi(attacker,target,t)&&(t.tg>=10||t.allowCloseKawarimi)&&(target.use.kaw||0)<5&&target.cur.ck>500)return true;
@@ -108,7 +108,7 @@ export function why(f,o,t){
  return''}
 export function chk(){const G=S.G;if(G.over)return 1;
  for(const f of G.P){const o=opp(f);let r='';
-  if(f.cur.hp<=0&&f.key=='shisui'&&!f.eyeSacrificed){f.eyeSacrificed=true;loseEye(f,f.eyes.left?'left':'right',true);log(0,`Auto Sacrifício: ${f.n} remove automaticamente um olho do Mangekyō. No modo 1v1, não há aliado, reviver ou roubar/controlar o olho para simular.`)}
+  if(f.cur.hp<=0&&CH[f.key].autoSacrificio&&!f.eyeSacrificed){f.eyeSacrificed=true;loseEye(f,f.eyes.left?'left':'right',true);log(0,`Auto Sacrifício: ${f.n} remove automaticamente um olho do Mangekyō. No modo 1v1, não há aliado, reviver ou roubar/controlar o olho para simular.`)}
   if(f.cur.hp<=0&&CH[f.key].reanimado){const lt=G.lastTech,fin=lt&&G.lastFrom&&G.lastFrom!==f&&(lt.ilimitado||lt.seal);if(!fin){f.cur.hp=1;log(0,`Corpo Reanimado: ${f.n} se regenera; só selamento ou ataque ilimitado pode derrotá-lo.`)}}
   if(f.cur.hp<=0)r='morreu';else if(f.cur.ck<=0)r='desmaiou por exaustão de chakra';else if(f.cur.ag<=0)r='desmaiou por exaustão de agilidade';
   if(r){G.over=1;G.winnerSlot=G.P.indexOf(o);const outcome=G.lastTech?.sealFourSymbolsFinish&&G.lastFrom===o?'foi selado':r;G.msg=`${o.n} vence! ${f.n} ${outcome}.`;log(1,G.msg);recordAdaptiveMatch(G,S.SEL);S.render();return 1}

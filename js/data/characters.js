@@ -1,7 +1,7 @@
 // Registro central de personagens
 import naruto,{narutoVersions,NARUTO_TECHNIQUES,NARUTO_KITS} from '../characters/naruto.js';
 import sasuke,{sasukeVersions,SASUKE_TECHNIQUES,SASUKE_KITS} from '../characters/sasuke.js';
-import shisui,{SHISUI_TECHNIQUES,SHISUI_KITS} from '../characters/shisui.js';
+import shisui,{shisuiVersions,SHISUI_TECHNIQUES,SHISUI_KITS} from '../characters/shisui.js';
 import itachi,{itachiVersions,ITACHI_TECHNIQUES,ITACHI_KITS} from '../characters/itachi.js';
 import minato,{minatoVersions,MINATO_TECHNIQUES,MINATO_KITS} from '../characters/minato.js';
 import {UNIVERSAL_TECHNIQUES,ROCK_DOME} from './shared/techniques.js';
@@ -15,7 +15,7 @@ export const CHARACTER_KIT_REGISTRY={
  itachi:{catalog:ITACHI_TECHNIQUES,kits:ITACHI_KITS},
  minato:{catalog:MINATO_TECHNIQUES,kits:MINATO_KITS}
 };
-for(const {key,...c} of [...narutoVersions,...sasukeVersions,shisui,itachi,...itachiVersions,minato,...minatoVersions])CH[key]={...c,T:[...UNIVERSAL_TECHNIQUES,...c.T],gender:(['naruto','naruto-waves','sasuke','sasuke-academy','sasuke-waves','shisui','itachi','minato'].includes(key)||key.startsWith('itachi-')||key.startsWith('minato-'))?'male':c.gender};
+for(const {key,...c} of [...narutoVersions,...sasukeVersions,shisui,...shisuiVersions,itachi,...itachiVersions,minato,...minatoVersions])CH[key]={...c,T:[...UNIVERSAL_TECHNIQUES,...c.T],gender:(['naruto','naruto-waves','sasuke','sasuke-academy','sasuke-waves','shisui','itachi','minato'].includes(key)||key.startsWith('itachi-')||key.startsWith('minato-')||key.startsWith('shisui-'))?'male':c.gender};
 for(const c of Object.values(CH))if(c.T.some(t=>elementsOf(t).includes('earth'))&&!c.T.some(t=>t.id===ROCK_DOME.id))c.T.push(ROCK_DOME);
 for(const [key,c] of Object.entries(CH)){
  const version=BALANCE.versions[key];

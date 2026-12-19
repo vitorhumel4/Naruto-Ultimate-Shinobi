@@ -14,6 +14,7 @@ export const ESCALA_PERSONAGEM = {
   'naruto-waves': 1,
   'sasuke-academy': 1,
   'itachi-crianca': 1,
+  'shisui-crianca': 1,
   'shisui': 2,
   'itachi-anbu': 2,
   'itachi-massacre': 2,

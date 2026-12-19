@@ -1,4 +1,4 @@
-import {A,SHADOW_CLONE,GENERAL_KAI} from '../data/shared/techniques.js';
+import {A,SHADOW_CLONE,GENERAL_KAI,SHURIKEN_VDMS} from '../data/shared/techniques.js';
 import {selectKit} from './kit-utils.js';
 
 const attack=(id,n,rk,atk,cost={})=>A(id,n,rk,{atk,...cost});
@@ -35,7 +35,7 @@ const MINATO=[SHADOW_CLONE,GENERAL_KAI,
  restore('bloodPill','Pílula de Aumento de Sangue',{hp:10000,ag:10000},{ag:0},3,'Restaura até 10.000 HP e 10.000 AG atuais, sem exceder os valores máximos. Até 3 usos; a ficha não define aumento de máximos.'),
  restore('foodPill','Pílula de Comida',{ck:10000,ag:10000},{ag:0},3,'Restaura até 10.000 CK e 10.000 AG atuais, sem exceder os valores máximos. Até 3 usos; a ficha não define aumento de máximos.'),
  attack('shurikenMinato','Shuriken','S/R',5000,{ag:100,tg:15,ranged:true,weapon:true,armament:true,esc:['ev'],desc:'Arremessa um projétil; ATK 5.000 e custo 100 AG. A ficha individual usada aqui não especifica quantidade ou bloqueio.'}),
- attack('shurikenVDMS','Shuriken V.D.M.S','S/R',20000,{ag:500,tg:15,ranged:true,weapon:true,armament:true,esc:['ev'],desc:'Arremessa um projétil; ATK 20.000 e custo 500 AG.'}),
+ SHURIKEN_VDMS,
  restore('spray','Spray x5',{hp:5000},{ag:100},5,'Restaura até 5.000 HP atual, sem exceder o máximo. A notação x5 é tratada como 5 usos; custo 100 AG por uso.'),
  guard('brickDoton','Doton: Técnica da Prática do Tijolo','B',5000,{ck:1000,defenseLayer:'external',elements:['earth']},'Defesa externa de Terra reativa de 5.000; custa 1.000 CK e bloqueia apenas o golpe atual.'),
  attack('explosiveKawarimi','Kawarimi Explosivo','C',20000,{ck:700,esc:['ev'],desc:'A ficha fornece ATK 20.000 e custo 700 CK. O efeito de substituição não é presumido nesta implementação.'}),

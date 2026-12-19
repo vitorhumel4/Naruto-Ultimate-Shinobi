@@ -3,7 +3,7 @@ import {DIFF,fmt,banEligible} from './engine/rules.js';
 import {FIXED_AI_LEVELS} from './data/ai-levels.js';
 import {portrait} from './data/portraits.js';
 
-const familyOf=key=>key.startsWith('naruto')?'naruto':key.startsWith('sasuke')?'sasuke':key.startsWith('itachi')?'itachi':key.startsWith('minato')?'minato':key;
+const familyOf=key=>key.startsWith('naruto')?'naruto':key.startsWith('sasuke')?'sasuke':key.startsWith('itachi')?'itachi':key.startsWith('minato')?'minato':key.startsWith('shisui')?'shisui':key;
 const familyName=key=>({naruto:'Naruto',sasuke:'Sasuke',shisui:'Shisui Uchiha',itachi:'Itachi Uchiha',minato:'Minato Namikaze'}[key]||key);
 const fallbackKey=side=>side==='me'?'naruto':'sasuke';
 const shortVersionName=character=>character.n.replace(/^.*?[—–-]\s*/,'');

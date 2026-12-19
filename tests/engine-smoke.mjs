@@ -23,7 +23,7 @@ for (const key of Object.keys(CH)) {
   assert.equal(new Set(ids).size,ids.length,`${key} não pode listar a mesma técnica mais de uma vez`);
   for (const id of ['kunai','taifis','kunaiThrow'])
     assert(CH[key].T.some(t=>t.id===id),`${key} precisa da técnica comum ${id}`);
-  if(key!=='itachi-crianca')assert(CH[key].T.some(t=>t.id==='shadowClone'),`${key} precisa da técnica comum shadowClone`);
+  if(!['itachi-crianca','shisui-crianca'].includes(key))assert(CH[key].T.some(t=>t.id==='shadowClone'),`${key} precisa da técnica comum shadowClone`);
 }
 assert(!CH['itachi-crianca'].T.some(t=>t.id==='shadowClone'),'Itachi Criança não recebe Clones das Sombras, ausentes da ficha');
 {
@@ -1371,6 +1371,30 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
 {
   const transport=CH.minato.T.find(t=>t.id==='hiraishinTransport');assert(transport,'transporte geral do Deus Voador do Trovão deve estar disponível');
   const [minato,target]=duel('minato-hokage','naruto');assert.match(why(minato,target,transport),/marcado pelo Hiraishin/i,'transporte exige alvo marcado');target.hiraishinMarkedBy={0:true};target.position='air';const ck=minato.cur.ck;assert.equal(why(minato,target,transport),'');act(minato,transport,target);assert.equal(minato.cur.ck,ck-5000,'transporte cobra 5.000 CK');assert.equal(minato.position,'air','transporte permite aproximar-se logicamente da posição do alvo');assert(minato.hiraishinRangeAdvantage,'transporte habilita a vantagem de aproximação');assert.equal(why(minato,target,CH['minato-hokage'].T.find(t=>t.id==='superLightFoot')),'','aproximação permite iniciar ataque curto contra alvo no ar');
+}
+
+{ // Shisui Criança: ficha, Tantō empunhável, Shuriken V.D.M.S e Passos Leves
+  const child=CH['shisui-crianca'],ids=child.T.map(t=>t.id);
+  assert.deepEqual(child.st,{atk:5000,def:4000,hp:8500,ag:8000,ck:15000},'atributos-base de Shisui Criança');
+  assert.deepEqual(ids,['kunai','taifis','kunaiThrow','shar','tanto','tantoStrike','rastro','gbf','shurikenVDMS'],'kit de Shisui Criança');
+  assert(!ids.includes('shadowClone'),'Shisui Criança não recebe Clones das Sombras, ausentes da ficha');
+  assert(child.passives.some(x=>x.startsWith('Passos Leves')),'passiva Passos Leves');
+  const vdms=id=>CH[id].T.find(t=>t.id==='shurikenVDMS');
+  for(const field of ['atk','ag','tg','rk','ranged','weapon','armament'])assert.equal(vdms('shisui-crianca')[field],vdms('minato-full')[field],`V.D.M.S de Shisui e Minato compartilham ${field}`);
+  assert(!CH.shisui.T.some(t=>t.id==='shurikenVDMS'),'V.D.M.S só entra no Shisui Criança');
+  const [a,b]=duel('shisui-crianca','naruto'),tanto=child.T.find(t=>t.id==='tanto'),strike=child.T.find(t=>t.id==='tantoStrike');
+  assert.equal(tanto.t,'equip','Tantō é uma arma empunhável, como a Kunai');
+  assert(why(a,b,strike),'Golpe de Tantō exige a Tantō empunhada');
+  act(a,tanto,b);
+  assert(a.on.tanto&&!a.on.kunai,'empunhar a Tantō liga só a flag da Tantō');
+  assert(!why(a,b,strike),'com a Tantō empunhada o golpe fica disponível');
+  assert.equal(attackPowerAgainst(a,b,strike),strike.atk+a.mx.atk,'o Golpe de Tantō soma o ATK base do usuário');
+  assert.equal(CH.shisui.T.find(t=>t.id==='tantoStrike').atk,30000,'ficha-base da Tantō: 30.000 de ATK');
+  const free=duel('naruto','shisui-crianca'),kunaiThrow=CH.naruto.T.find(t=>t.id==='kunaiThrow');
+  const evasion=escOpts(free[0],free[1],kunaiThrow).find(x=>x.n==='Evasiva');
+  assert(evasion&&evasion.ag===0,'Passos Leves: Evasiva de Shisui Criança não custa AG');
+  const paid=duel('naruto','naruto-waves'),evasionPaid=escOpts(paid[0],paid[1],kunaiThrow).find(x=>x.n==='Evasiva');
+  assert(evasionPaid&&evasionPaid.ag>0,'outros personagens continuam pagando AG pela Evasiva');
 }
 
 console.log('Todos os testes rápidos do motor passaram.');

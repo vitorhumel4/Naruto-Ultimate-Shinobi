@@ -47,10 +47,10 @@ export function escOpts(f,o,t){const r=[],a=attackPowerAgainst(f,o,t),cost=Math.
 	 if(t.commonKaiEscape&&CH[o.key].T.some(q=>q.genjutsuKai)&&o.cur.ck>=t.ck)r.push({n:'Kai comum — evitar Paralisia dos Pregos',kind:'common-kai-escape',cost:t.ck,desc:`Custa ${fmt(t.ck)} CK e evita o ataque dos Pregos.`});
 	 if(t.markHiraishinOnHit&&canSense(o,2)&&reactionOf(o)>=2)r.push({n:'Sensorial nível 2 + Reação 2 — perceber o selo',kind:'hiraishin-sense-escape',desc:'Percebe a tentativa de marcação e evita o ataque antes de o selo ser aplicado.'});
 	 for(const e of escList(f,t)){
-	  if(e=='ev'){if(escapePrerequisitesMet&&canReact&&o.cur.ag>agc)r.push({n:'Evasiva',cost:0,ag:agc,kind:'escape'})}
+	  if(e=='ev'){const evAg=CH[o.key].passosLeves?0:agc;if(escapePrerequisitesMet&&canReact&&o.cur.ag>evAg)r.push({n:'Evasiva',cost:0,ag:evAg,kind:'escape'})}
 	  else if(e=='cint'){if(escapePrerequisitesMet&&canReact&&t.tg<=15&&o.cur.ck>cost)r.push({n:'Cintilação',cost,kind:'escape'})}
 	  else if(e=='kaw'){if(escapePrerequisitesMet&&canReact&&(t.tg>=10||t.allowCloseKawarimi)&&(o.use.kaw||0)<5&&o.cur.ck>500){if(blocksKawarimi(f,o,t))r.kawBlocked=true;else r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'})}}
-	  else if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(o.key=='shisui'?1:0);if(escapePrerequisitesMet&&canReact&&velOf(o)>=need&&(!t.requiresSensorForEscape||canSense(o,t.escapeSensorLevel||1)))r.push({n:'Velocidade '+e.slice(1),cost:0,kind:'escape'})}
+	  else if(/^v[1-7]$/.test(e)){const need=+e.slice(1)-(CH[o.key].corpoCintilante?1:0);if(escapePrerequisitesMet&&canReact&&velOf(o)>=need&&(!t.requiresSensorForEscape||canSense(o,t.escapeSensorLevel||1)))r.push({n:'Velocidade '+e.slice(1),cost:0,kind:'escape'})}
   else if(e=='air'&&o.position=='air')r.push({n:'Voo já ativo',cost:0,kind:'air-escape',desc:'Só funciona contra técnicas que listam explicitamente o voo como escape.'})
  }
  if(t.tg>=10&&(o.use.kaw||0)<5&&o.cur.ck>500&&canReact&&!r.some(x=>x.n=='Kawarimi')){if(blocksKawarimi(f,o,t))r.kawBlocked=true;else r.push({n:'Kawarimi',cost:500,kind:'escape',kaw:1,desc:'Substituição corporal; até 5 usos por combate.'})}

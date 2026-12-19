@@ -25,4 +25,6 @@ export const GENERAL_KAI={id:'generalKai',n:'Kai (Genjutsu - Cancelar)',rk:'S/R'
 // Estas três técnicas são realmente universais e são compostas nos personagens em characters.js.
 export const UNIVERSAL_TECHNIQUES=[KUNAI,TAIJUTSU,KUNAI_THROW];
 // Bundle legado de conveniência; shadowClone e generalKai continuam sujeitos aos kits explícitos.
+// Shuriken V.D.M.S: definição única usada pelo Minato e pelo Shisui Criança.
+export const SHURIKEN_VDMS=A('shurikenVDMS','Shuriken V.D.M.S','S/R',{atk:20000,ag:500,tg:15,ranged:true,weapon:true,armament:true,esc:['ev'],desc:'Arremessa um projétil; ATK 20.000 e custo 500 AG.'});
 export const KUNAI_COMMON=[...UNIVERSAL_TECHNIQUES,SHADOW_CLONE,GENERAL_KAI];
