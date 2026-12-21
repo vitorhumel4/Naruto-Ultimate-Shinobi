@@ -1,0 +1,28 @@
+/* =========================================================
+   arena.css — estado do terreno e escolha da destruição opcional
+   Carregue DEPOIS de battle-screen.css.
+   ========================================================= */
+.battle-arena__terrain {
+  position: absolute; left: 10px; bottom: 8px; z-index: 6; display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 10px; border: 1px solid rgb(120 200 140 / 55%); border-radius: 999px;
+  background: rgb(6 14 10 / 78%); color: #bff0c8; font: 700 10px/1.2 Inter, system-ui, sans-serif; letter-spacing: .06em;
+}
+.battle-arena__terrain b { text-transform: uppercase; }
+.battle-arena__terrain span { color: #e8f6ea; font-weight: 600; letter-spacing: 0; }
+.battle-arena__terrain.is-destroyed { border-color: rgb(255 150 80 / 70%); background: rgb(24 10 4 / 82%); color: #ffc9a0; }
+.battle-arena__terrain.is-unusable { border-color: rgb(80 170 255 / 70%); background: rgb(4 12 26 / 82%); color: #b9dcff; }
+.battle-arena[data-terrain="destroyed"] .battle-arena__background { filter: brightness(.82) sepia(.35) saturate(1.2); }
+.battle-arena[data-terrain="destroyed"]::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 22%; pointer-events: none;
+  background: repeating-linear-gradient(115deg, rgb(0 0 0 / 38%) 0 6px, transparent 6px 22px); mix-blend-mode: multiply; opacity: .7;
+}
+
+.terrain-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0 2px; }
+.terrain-choice button {
+  min-height: 44px; padding: 8px 10px; border: 1px solid var(--line, #2a4268); border-radius: 10px; cursor: pointer;
+  background: var(--surface, #12203a); color: var(--text, #e8eef8); font: 700 12px/1.2 Inter, system-ui, sans-serif;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.terrain-choice button.is-selected { border-color: var(--accent, #f2a148); box-shadow: 0 0 0 1px var(--accent, #f2a148); background: color-mix(in srgb, var(--accent, #f2a148) 16%, var(--surface, #12203a)); }
+.terrain-choice p { grid-column: 1 / -1; margin: 0; color: var(--muted, #8fa3c2); font: 500 11px/1.4 Inter, system-ui, sans-serif; }
+@media (prefers-reduced-motion: reduce) { .battle-arena[data-terrain="destroyed"] .battle-arena__background { transition: none; } }
