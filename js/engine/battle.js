@@ -3,11 +3,14 @@ import {CH} from '../data/characters.js';
 import {AI_LEVELS,aiLevelFor} from '../data/ai-levels.js';
 import {S,pick,val,log,opp,cur,mk,defOf,upOf,why,chk,fmt,banEligible,velOf} from './rules.js';
 import {act,setMode,upkeep,tick} from './effects.js';
-import {attack,attackPowerAgainst,estimateDamage,escOpts} from './combat.js';
+import {attack,attackPowerAgainst,estimateDamage,escOpts,destroyTerrainByTechnique} from './combat.js';
 import {assessThreat} from './ai-threat.js';
 import {aiProfileFor,techniqueAllowedByThreat} from './ai-techniques.js';
 import {beginAdaptiveRun,adaptDuringMatch,recordAdaptiveMatch} from './ai-adaptive.js';
 import {isCopyableElementalTechnique} from './sharingan-copy.js';
+import {createArenaState,aiWantsTerrainDestruction} from './arena.js';
+import {createBattleSides} from './units.js';
+import {DEFAULT_ARENA_ID} from '../data/arenas.js';
 
 export function remainingDelay(G){return Math.max(0,(G.delay||0)-(Date.now()-(G.scheduledAt||Date.now()))*(G.scheduledSpeed||G.speed||1))}
 export function schedule(fn,ms=600){const G=S.G;if(!G)return;clearTimeout(G.timer);G.pendingFn=fn;G.delay=Math.max(0,ms);G.scheduledAt=Date.now();G.scheduledSpeed=G.speed||1;if(G.paused){G.remainingMs=G.delay;G.timer=0;return}G.remainingMs=null;G.timer=setTimeout(()=>{G.timer=0;const next=G.pendingFn;G.pendingFn=null;G.delay=0;if(next&&!G.paused)next()},G.delay/(G.speed||1))}
@@ -28,7 +31,8 @@ export function start(){
   if(CH[P[0].key].banAbility&&SEL.banTechnique&&eligible(P[1]).some(t=>t.id==SEL.banTechnique))P[1].bannedTechniqueId=SEL.banTechnique;
   if(CH[P[1].key].banAbility){const options=eligible(P[0]);const preferred=options.filter(t=>t.t=='atk'&&!t.genjutsu).sort((a,b)=>(val(b.atk,P[0])||0)-(val(a.atk,P[0])||0))[0]||options[0];if(preferred)P[0].bannedTechniqueId=preferred.id}
   S.G={P,order,i:0,round:1,log:[],over:0,pend:null,msg:'',cpuMode:!!SEL.cpu,paused:false,speed:SEL.speed||1,timer:0,pendingFn:null,
-    adaptive:adaptive?{playerIndex:0,botIndex:1,lastRound:null}:null,adaptiveRecorded:false,winnerSlot:null};
+    adaptive:adaptive?{playerIndex:0,botIndex:1,lastRound:null}:null,adaptiveRecorded:false,winnerSlot:null,
+    arena:createArenaState(SEL.arena||DEFAULT_ARENA_ID,P.length),sides:createBattleSides(P),terrainChoice:'attack'};
   for(const f of P)if(f.bannedTechniqueId)log(1,`A fraqueza do seu jutsu... Sou eu!: Itachi bane ${CH[f===P[0]?P[1].key:P[0].key].T.find(t=>t.id==f.bannedTechniqueId)?.n||f.bannedTechniqueId} antes da luta.`);
   if(adaptive)log(0,`IA Adaptativa começa no nível ${AI_LEVELS[adaptiveState.level].name}.`);
   if(adaptive&&SEL.cpu)log(0,'P1 usa uma IA fixa em Médio como jogador simulado; a CPU P2 adapta a dificuldade.');
@@ -144,6 +148,7 @@ export function rankAiAttacks(f,o,T=CH[f.key].T,threat=null){
 export function aiTurn(f,o){
   const G=S.G;if(G.over||cur()!==f)return;
   const level=aiLevelFor(f),T=[...CH[f.key].T,...(f.copiedTechniques||[])],threat=assessThreat(f,o,level);
+  {const breaker=T.find(t=>t.t==='atk'&&aiWantsTerrainDestruction(G,f,o,t)&&!why(f,o,t));if(breaker&&Math.random()<level.activationChance&&destroyTerrainByTechnique(f,o,breaker)&&chk())return}
   if(Math.random()<level.activationChance){
     let candidates=T.filter(t=>t.t!='atk'&&t.t!='disc'&&!t.noai&&!f.on[t.id]&&!why(f,o,t));
     candidates=candidates.filter(t=>{const u=upOf(t),copyCost=t.copyTechnique?(f.observedElementalTechnique?.ckPaid||0):0;return t.t=='koto'||((!t.ck||f.cur.ck-t.ck-copyCost>f.mx.ck*.3)&&(!u||!u.hp||f.cur.hp>f.mx.hp*.5))});

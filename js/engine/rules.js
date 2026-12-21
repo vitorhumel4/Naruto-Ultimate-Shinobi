@@ -6,6 +6,7 @@ import {elementsOf} from './elements.js';
 import {DIFF} from '../data/ai-levels.js';
 import {isCopyableElementalTechnique} from './sharingan-copy.js';
 import {readAdaptiveState,recordAdaptiveMatch} from './ai-adaptive.js';
+import {arenaBlock,OBSTACLE_RUN_ID} from './arena.js';
 export {DIFF};
 export const fmt=n=>n>=9e8?'Ilimitado':Math.round(n).toLocaleString('pt-BR'),pick=a=>a[Math.floor(Math.random()*a.length)];
 export const val=(x,f)=>typeof x=='function'?x(f):x;
@@ -77,6 +78,7 @@ function hasListedEscapeNow(attacker,target,t){
 export function loseEye(f,side,mangPower=false){if(!['left','right'].includes(side)||!f.eyes[side])return false;f.eyes[side]=false;f.eyesLost=Number(!f.eyes.left)+Number(!f.eyes.right);if(mangPower){f.mangEyeLost=true;f.sus=0}if(f.eyesLost>=2)f.on.blind=99;return true}
 export function why(f,o,t){
  if(f.bannedTechniqueId&&f.bannedTechniqueId==t.id)return'Banida por “A fraqueza do seu jutsu... Sou eu!”';
+ {const blocked=S.G?.arena?arenaBlock(S.G,f,t,CH[f.key]?.T.some(x=>x.id===OBSTACLE_RUN_ID)||CH[f.key]?.groundMovement===true):'';if(blocked)return blocked}
  if(f.izanamiSkip)return'Este turno foi perdido no loop do Izanami';
 	 if(t.humanOnly&&o&&(o.human===false||t.immuneKeys?.includes(o.key)))return'Izanami só afeta humanos; Kabuto e Zetsu são imunes';
 	 if(t.nailsParalysis&&o?.nailsImmunityTurns>0)return`Alvo imune à Paralisia dos Pregos por ${o.nailsImmunityTurns} turno(s)`;

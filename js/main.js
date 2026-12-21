@@ -3,7 +3,8 @@ import {CH} from './data/characters.js';
 import {S,fmt,cur,defOf,why,cst,upOf} from './engine/rules.js';
 import {start,schedule,aiTurn,setBattleSpeed,remainingDelay} from './engine/battle.js';
 import {act} from './engine/effects.js';
-import {attack} from './engine/combat.js';
+import {attack,destroyTerrainByTechnique} from './engine/combat.js';
+import {canChooseTerrainDestruction} from './engine/arena.js';
 import {chk} from './engine/rules.js';
 import {endTurn} from './engine/battle.js';
 import {log} from './engine/rules.js';
@@ -27,10 +28,11 @@ function togglePause(){const G=S.G;if(!G||G.over)return;if(!G.paused){if(G.timer
 function setSpeed(n){const G=S.G;if(G)setBattleSpeed(+n);S.SEL.speed=+n;render()}
 function toggleEyes(){const G=S.G,f=cur();if(!G||G.over||G.pend||!f.h||f!==G.P[0]||f.eyesLost>=2)return;f.eyesClosed=!f.eyesClosed;if(!f.eyesClosed&&f.on.hearing){delete f.on.hearing;log(0,`${f.n} reabre os olhos; Sensoriamento Auditivo Instintivo desativado.`)}else log(0,`${f.n} ${f.eyesClosed?'fecha':'abre'} os olhos.`);render()}
 function selectActionTab(id){selectedActionTab=id;selectedTechniqueId=null;render()}
-function selectTechnique(i){const t=S.G?.ui?.[i];if(!t)return;selectedTechniqueId=t.id;render()}
-function confirmTechnique(){const G=S.G;if(!G||!selectedTechniqueId)return;const i=G.ui.findIndex(t=>t.id===selectedTechniqueId);if(i<0)return;const f=G.P[0],o=G.P[1],t=G.ui[i];if(!f.h||cur()!==f||why(f,o,t))return;selectedTechniqueId=null;go(i)}
+function selectTechnique(i){const t=S.G?.ui?.[i];if(!t)return;selectedTechniqueId=t.id;S.G.terrainChoice='attack';render()}
+function setTerrainChoice(mode){const G=S.G;if(!G)return;G.terrainChoice=mode==='destroy'?'destroy':'attack';render()}
+function confirmTechnique(){const G=S.G;if(!G||!selectedTechniqueId)return;const i=G.ui.findIndex(t=>t.id===selectedTechniqueId);if(i<0)return;const f=G.P[0],o=G.P[1],t=G.ui[i];if(!f.h||cur()!==f||why(f,o,t))return;selectedTechniqueId=null;if(G.terrainChoice==='destroy'&&canChooseTerrainDestruction(G,f,t)){G.terrainChoice='attack';destroyTerrainByTechnique(f,o,t);if(!chk())render();return}G.terrainChoice='attack';go(i)}
 function toggleBattleLog(){logExpanded=!logExpanded;render()}
-Object.assign(window,{selectActionTab,selectTechnique,confirmTechnique,toggleBattleLog});
+Object.assign(window,{selectActionTab,selectTechnique,setTerrainChoice,confirmTechnique,toggleBattleLog});
 function chooseFamily(group){const fam=k=>k.startsWith('naruto')?'naruto':k.startsWith('sasuke')?'sasuke':k.startsWith('itachi')?'itachi':k.startsWith('minato')?'minato':k.startsWith('shisui')?'shisui':k;const side=S.SEL.pick==='ai'?'ai':'me',keys=Object.keys(CH).filter(k=>fam(k)===group);if(!keys.length)return;const current=S.SEL[side];S.SEL[side]=CH[current]&&fam(current)===group?current:(CH[group]?group:keys[0]);S.SEL[side+'Group']=group;S.SEL.banTechnique='';render();requestAnimationFrame(()=>document.querySelector('.sel-phases')?.scrollIntoView({behavior:'smooth',block:'nearest'}))}
 function setPicker(side){if(side!=='me'&&side!=='ai')return;S.SEL.pick=side;render()}
 function chooseCharacter(key){if(!CH[key])return;const side=S.SEL.pick==='ai'?'ai':'me';S.SEL[side]=key;S.SEL[side+'Group']=key.startsWith('naruto')?'naruto':key.startsWith('sasuke')?'sasuke':key.startsWith('itachi')?'itachi':key.startsWith('minato')?'minato':key.startsWith('shisui')?'shisui':key;S.SEL.banTechnique='';render()}

@@ -9,6 +9,7 @@ import {aiProfileFor} from './ai-techniques.js';
 import {recordAdaptiveMatch} from './ai-adaptive.js';
 import {markVisualEvent} from './visual-events.js';
 import {rememberObservedElementalTechnique} from './sharingan-copy.js';
+import {destroyTerrain,canChooseTerrainDestruction,RECOVERY_CYCLES} from './arena.js';
 
 // Passiva Visão Analítica: técnica já vista causa menos dano
 function analytic(d,t){const v=CH[d.key].analyticSight;if(!v||!t.id)return 1;d.seen=d.seen||{};const known=!!d.seen[t.id];d.seen[t.id]=1;if(known)log(0,`Visão Analítica: ${d.n} já viu ${t.n} e reduz o dano em ${Math.round(v*100)}%.`);return known?1-v:1}
@@ -83,6 +84,7 @@ export function attack(f,o,t){const G=S.G;if(t.nailsParalysis&&(o.nailsImmunityT
 	 if(t.id=='kunaiThrow')delete f.on.kunai;
 	 const consumedSide=t.eyeSide||(t.consumesEye==='nextAvailable'?(f.eyes.left?'left':f.eyes.right?'right':null):null);if(t.consumesEye&&consumedSide&&loseEye(f,consumedSide,!!(t.mangPower||t.mg)))log(0,`${f.n} perde os poderes do olho ${consumedSide} durante o restante desta luta.`);
 	 log(0,`${f.n} usa ${t.n}!${t.chatDesc||t.desc?' — '+(t.chatDesc||t.desc):''}`);
+ if(t.mandatoryTerrainDestruction&&G.arena){const r=destroyTerrain(G,{by:G.P.indexOf(f),technique:t.id});if(r.ok)log(0,`${t.n} destrói o solo da arena${r.restarted?' de novo; a recuperação recomeça':''}. O terreno se recupera após ${RECOVERY_CYCLES} ciclos completos.`)}
  if(t.clearsHiraishinTerrain)clearHiraishinTerrain();
  const end=()=>{S.render();if(supplementary){if(!f.h)S.schedule(()=>{if(!chk()&&S.continueTurn)S.continueTurn()},700);return}S.schedule(()=>{if(!chk())S.endTurn()},700)};
  if(t.t=='disc'){const d=1+Math.floor(Math.random()*8);log(0,`Discurso: rolou ${d} (precisa ≤6).`);if(d<=6){G.over=1;G.winnerSlot=G.P.indexOf(f);G.msg=`${f.n} convenceu ${o.n} e vence por W.O.!`;log(1,G.msg);recordAdaptiveMatch(G,S.SEL);S.render();return}return end()}
@@ -153,4 +155,19 @@ export function aiEsc(o,opts,at,t={}){
  const costOf=x=>(x.cost||x.tech?.ck||0)/Math.max(1,o.cur.ck)+(x.ag||x.tech?.ag||0)/Math.max(1,o.cur.ag)+(x.tech?.hp||0)/Math.max(1,o.cur.hp);
  choices.sort((a,b)=>costOf(a)-costOf(b));
  const choice=choices[0]||null;return choice&&succeeds(choice)?choice:null
+}
+
+// Destruição opcional: usa custos, limite e recarga da técnica sem atingir o oponente
+// nem consumir a ação de ataque do turno.
+export function destroyTerrainByTechnique(f,o,t){
+  const G=S.G;
+  if(!G||G.over||!G.arena||!canChooseTerrainDestruction(G,f,t)||why(f,o,t))return false;
+  for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
+  f.use[t.id]=(f.use[t.id]||0)+1;
+  const cd=cooldownOf(t);if(cd)f.cd[t.id]=cd+1;
+  const r=destroyTerrain(G,{by:G.P.indexOf(f),technique:t.id});
+  if(!r.ok)return false;
+  log(0,`${f.n} usa ${t.n} contra o terreno: o solo da arena é destruído${r.restarted?' de novo; a recuperação recomeça':''} e ${o.n} não é atingido. O terreno se recupera após ${RECOVERY_CYCLES} ciclos completos.`);
+  if(!chk())S.render();
+  return true;
 }
