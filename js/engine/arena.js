@@ -6,6 +6,7 @@
 //   terrain.unusable  = INUTILIZAÇÃO do solo (ex.: inundação); é independente de destroyed.
 //   positions[i]      = { distance, height, depth } de cada lutador (índice em G.P).
 import {DEFAULT_ARENA_ID, DISTANCES, HEIGHTS, DEPTHS, getArenaDefinition} from '../data/arenas.js';
+import {applyTerrainDestructionToDepths} from './movement.js';
 
 export const RECOVERY_CYCLES = 2;                 // ciclos completos para o solo destruído se recuperar
 export const OBSTACLE_RUN_ID = 'obstacleRun';     // id da técnica "Correr em Obstáculos"
@@ -77,7 +78,7 @@ export function terrainStatus(G) {
 
 // ---------- destruição e recuperação ----------
 // Nova destruição (mesmo com o solo já destruído) reinicia o contador de recuperação.
-export function destroyTerrain(G, {by = null, technique = null} = {}) {
+export function destroyTerrain(G, {by = null, technique = null, depth = 'sub1'} = {}) {
   const terrain = G?.arena?.terrain;
   if (!terrain || !terrain.destructible) return {ok: false, restarted: false};
   const restarted = terrain.destroyed;
@@ -86,7 +87,8 @@ export function destroyTerrain(G, {by = null, technique = null} = {}) {
   terrain.destroyedBy = {slot: by, technique};
   terrain.cyclesLeft = RECOVERY_CYCLES;
   terrain.destructions++;
-  return {ok: true, restarted};
+  const expelled = applyTerrainDestructionToDepths(G, depth);
+  return {ok: true, restarted, expelled};
 }
 
 // Chamado ao fim de cada rodada, antes de G.round aumentar.

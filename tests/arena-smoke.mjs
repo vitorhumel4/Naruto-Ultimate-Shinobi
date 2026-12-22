@@ -3,7 +3,7 @@ import {CH} from '../js/data/characters.js';
 import {renderBattleScreen} from '../js/battle-screen.js';
 import {destroyTerrainByTechnique} from '../js/engine/combat.js';
 import {tick} from '../js/engine/effects.js';
-import {createArenaState, groundDestroyed, groundIntact} from '../js/engine/arena.js';
+import {createArenaState, destroyTerrain, groundDestroyed, groundIntact} from '../js/engine/arena.js';
 import {S, mk, why} from '../js/engine/rules.js';
 
 const player = mk('naruto', true, 1);
@@ -15,6 +15,23 @@ const G = S.G = {
   over: 0, pend: null, cpuMode: false, paused: false, ui: [],
   arena: createArenaState(), terrainChoice: 'destroy',
 };
+
+const undergroundFighters = [{n: 'sub1'}, {n: 'sub2'}, {n: 'ground'}];
+const depthG = {
+  P: undergroundFighters,
+  round: 1,
+  arena: createArenaState(undefined, undergroundFighters.length),
+};
+depthG.arena.positions[0].depth = 'sub1';
+depthG.arena.positions[0].height = 'mid';
+depthG.arena.positions[1].depth = 'sub2';
+depthG.arena.positions[1].height = 'low';
+assert.deepEqual(destroyTerrain(depthG).expelled, [undergroundFighters[0]]);
+assert.deepEqual(depthG.arena.positions.map(pos => [pos.depth, pos.height]), [
+  ['ground', 'ground'],
+  ['sub2', 'low'],
+  ['ground', 'ground'],
+]);
 
 const initialHp = opponent.cur.hp;
 const initialCk = player.cur.ck;
