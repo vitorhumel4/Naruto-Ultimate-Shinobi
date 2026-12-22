@@ -4,7 +4,7 @@ import {S,fmt,cur,defOf,why,cst,upOf} from './engine/rules.js';
 import {start,schedule,aiTurn,setBattleSpeed,remainingDelay} from './engine/battle.js';
 import {act} from './engine/effects.js';
 import {attack,destroyTerrainByTechnique} from './engine/combat.js';
-import {canChooseTerrainDestruction} from './engine/arena.js';
+import {canChooseTerrainDestruction,positionOf} from './engine/arena.js';
 import {chk} from './engine/rules.js';
 import {endTurn} from './engine/battle.js';
 import {log} from './engine/rules.js';
@@ -30,7 +30,7 @@ function toggleEyes(){const G=S.G,f=cur();if(!G||G.over||G.pend||!f.h||f!==G.P[0
 function selectActionTab(id){selectedActionTab=id;selectedTechniqueId=null;render()}
 function selectTechnique(i){const t=S.G?.ui?.[i];if(!t)return;selectedTechniqueId=t.id;S.G.terrainChoice='attack';render()}
 function setTerrainChoice(mode){const G=S.G;if(!G)return;G.terrainChoice=mode==='destroy'?'destroy':'attack';render()}
-function confirmTechnique(){const G=S.G;if(!G||!selectedTechniqueId)return;const i=G.ui.findIndex(t=>t.id===selectedTechniqueId);if(i<0)return;const f=G.P[0],o=G.P[1],t=G.ui[i];if(!f.h||cur()!==f||why(f,o,t))return;selectedTechniqueId=null;if(G.terrainChoice==='destroy'&&canChooseTerrainDestruction(G,f,t)){G.terrainChoice='attack';destroyTerrainByTechnique(f,o,t);if(!chk())render();return}G.terrainChoice='attack';go(i)}
+function confirmTechnique(){const G=S.G;if(!G||!selectedTechniqueId)return;const i=G.ui.findIndex(t=>t.id===selectedTechniqueId);if(i<0)return;const f=G.P[0],o=G.P[1],t=G.ui[i];if(!f.h||cur()!==f)return;if(G.terrainChoice==='destroy'&&canChooseTerrainDestruction(G,f,t)){if(why(f,o,t,{ignorePositionReach:true}))return;selectedTechniqueId=null;G.terrainChoice='attack';destroyTerrainByTechnique(f,o,t);if(!chk())render();return}if(why(f,o,t))return;selectedTechniqueId=null;G.terrainChoice='attack';go(i)}
 function toggleBattleLog(){logExpanded=!logExpanded;render()}
 Object.assign(window,{selectActionTab,selectTechnique,setTerrainChoice,confirmTechnique,toggleBattleLog});
 function chooseFamily(group){const fam=k=>k.startsWith('naruto')?'naruto':k.startsWith('sasuke')?'sasuke':k.startsWith('itachi')?'itachi':k.startsWith('minato')?'minato':k.startsWith('shisui')?'shisui':k;const side=S.SEL.pick==='ai'?'ai':'me',keys=Object.keys(CH).filter(k=>fam(k)===group);if(!keys.length)return;const current=S.SEL[side];S.SEL[side]=CH[current]&&fam(current)===group?current:(CH[group]?group:keys[0]);S.SEL[side+'Group']=group;S.SEL.banTechnique='';render();requestAnimationFrame(()=>document.querySelector('.sel-phases')?.scrollIntoView({behavior:'smooth',block:'nearest'}))}
@@ -47,7 +47,7 @@ function render(){const G=S.G,SEL=S.SEL,app=$('#app');
  const me=G.P[0],ai=G.P[1],current=cur(),turnKey=`${G.round}:${G.i}:${current.key}:${current.turns}`;
  if(turnKey!==renderedTurnKey){selectedTechniqueId=null;renderedTurnKey=turnKey}
  const visualEvent=G.visualEvent&&G.visualEvent.id!==G.visualEventRenderedId?G.visualEvent:null;if(visualEvent)G.visualEventRenderedId=visualEvent.id;const intro=!G.visualIntroPlayed;G.visualIntroPlayed=true;
- let h=renderBattleScreen({G,me,ai,current,activeTab:selectedActionTab,selectedTechniqueId,logExpanded,visualEvent,intro,soundEnabled:battleSound.enabled});
+ let h=renderBattleScreen({G,me,ai,current,activeTab:selectedActionTab,selectedTechniqueId,logExpanded,visualEvent,intro,soundEnabled:battleSound.enabled,positions:{me:positionOf(G,me),ai:positionOf(G,ai)}});
  if(G.pend){const p=G.pend;h+=`<div class="ov"><div class="reaction-sheet"><span class="sheet-grip" aria-hidden="true"></span><b>${ai.n} usa ${p.t.n}!</b><p>${reactionPrompt(p,me)}</p>${p.opts.map((o,i)=>`<button onclick="esc(${i})"><b>${o.n}</b><small>${o.kind=='defense'?('Ativação: '+['ck','ag','hp'].filter(k=>o.tech[k]).map(k=>k.toUpperCase()+' '+fmt(o.tech[k])).join(' · ')+(upOf(o.tech)?' · Por turno: '+['ck','hp','ag'].filter(k=>upOf(o.tech)[k]).map(k=>k.toUpperCase()+' '+fmt(upOf(o.tech)[k])).join(' · '):'')):o.kind=='yata-activate'?'Custa CK '+fmt(o.tech.ck)+' + AG '+fmt(o.tech.ag):o.kind=='block'?'Custa AG '+fmt(o.ag):o.kind=='guard'?'Custo '+['ck','ag','hp'].filter(k=>o.tech[k]).map(k=>k.toUpperCase()+' '+fmt(cst(me,o.tech,k))).join(' · '):o.cost?'Custo total '+fmt(o.cost):o.ag?'Custa AG '+fmt(o.ag):'Sem custo'}${o.desc?` · ${o.desc}`:''}</small></button>`).join('')}<button class="go" onclick="esc(-1)">Receber o golpe</button></div></div>`}
  app.innerHTML=h;if(visualEvent)battleSound.play(visualEvent.kind);const l=$('#log');if(l&&logExpanded)l.scrollTop=l.scrollHeight
 }

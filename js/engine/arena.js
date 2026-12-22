@@ -158,6 +158,7 @@ export function setPosition(G, fighter, patch = {}) {
 // "Correr em Obstáculos" só é exigido de quem pode se deslocar pelo chão (tem a técnica ou permissão
 // `groundMovement` no personagem) e não está voando; não é concedido a ninguém automaticamente.
 export function arenaBlock(G, f, t, hasGroundPermission = false) {
+  if (t?.id === OBSTACLE_RUN_ID) return '';
   const arena = G?.arena;
   if (!arena) return '';
   const terrain = arena.terrain;

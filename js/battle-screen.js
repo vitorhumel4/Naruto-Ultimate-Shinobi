@@ -5,13 +5,15 @@ import {FLAG} from './data/shared/flags.js';
 import {BATTLE_ASSETS, categoryIcon} from './data/battle-assets.js';
 import {portrait} from './data/portraits.js';
 import {escalaDe, alturaDe} from './data/escala.js';
-import {canChooseTerrainDestruction, terrainStatus} from './engine/arena.js';
+import {canChooseTerrainDestruction, positionOf, terrainStatus} from './engine/arena.js';
 import {DIFF, fmt, val, defOf, why, cst, upOf, reactionOf, velOf, usesKunai, kunaiMult} from './engine/rules.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[char]));
 const VISUAL_EVENT_LABELS = {attack: 'ATAQUE', genjutsu: 'GENJUTSU', 'genjutsu-impact': 'GENJUTSU ACERTOU', transform: 'TRANSFORMAÇÃO', susanoo: 'SUSANOO', damage: 'DANO', blocked: 'DEFESA', evade: 'ESQUIVA', impact: 'IMPACTO', 'clone-break': 'CLONES DISSIPADOS', activate: 'ATIVAÇÃO'};
+const HEIGHT_LABELS = {ground: 'solo', low: 'baixa', mid: 'média', max: 'máxima'};
+const DEPTH_LABELS = {ground: 'solo', sub1: 'sub1', sub2: 'sub2'};
 
 const resourceBar = (label, value, max, kind) => {
   const safeMax = Math.max(1, Number(max) || 1);
@@ -38,12 +40,18 @@ function currentStates(f) {
   return [...new Set(states)];
 }
 
-function fighterHud(f, slot, current, G) {
+function positionBadges(position) {
+  const height = HEIGHT_LABELS[position?.height] || HEIGHT_LABELS.ground;
+  const depth = DEPTH_LABELS[position?.depth] || DEPTH_LABELS.ground;
+  return `<span class="state-chip state-chip--position">Altura ${height}</span><span class="state-chip state-chip--position">Prof. ${depth}</span>`;
+}
+
+function fighterHud(f, slot, current, G, position) {
   const right = slot === 'right';
   const active = current === f && !G.over;
   const difficultyLabel = f.aiMode === 'adaptive' ? `Adaptativo — ${DIFF[f.diff]}` : DIFF[f.diff];
   const role = G.cpuMode ? `CPU · ${difficultyLabel}` : f.h ? 'JOGADOR' : `CPU · ${difficultyLabel}`;
-  const identity = `<div class="fighter-identity"><div class="fighter-identity__line"><span class="fighter-slot">${right ? 'P2' : 'P1'}</span><span class="fighter-role">${esc(role)}</span>${active ? '<span class="acting-chip">AGINDO</span>' : ''}</div><h2>${esc(f.n)}</h2><div class="fighter-quick-stats"><span>Reação <b>${reactionOf(f)}</b></span><span>ATK <b>${esc(fmt(f.mx.atk))}</b></span><span>DEF <b>${esc(fmt(defOf(f)))}</b></span><span>Vel. <b>${velOf(f)}</b></span></div>${resourceBar('HP', f.cur.hp, f.mx.hp, 'hp')}${resourceBar('CK', f.cur.ck, f.mx.ck, 'ck')}${resourceBar('AG', f.cur.ag, f.mx.ag, 'ag')}<div class="fighter-state-strip">${f.cloneCount ? `<span class="state-chip state-chip--clone">Clones ×${f.cloneCount}</span>` : ''}${currentStates(f).filter(x => !x.startsWith('Clones das Sombras')).slice(0, 2).map(x => `<span class="state-chip">${esc(x)}</span>`).join('')}${currentStates(f).length > 3 ? `<span class="state-chip state-chip--more">+${currentStates(f).length - 3}</span>` : ''}</div></div>`;
+  const identity = `<div class="fighter-identity"><div class="fighter-identity__line"><span class="fighter-slot">${right ? 'P2' : 'P1'}</span><span class="fighter-role">${esc(role)}</span>${active ? '<span class="acting-chip">AGINDO</span>' : ''}</div><h2>${esc(f.n)}</h2><div class="fighter-quick-stats"><span>Reação <b>${reactionOf(f)}</b></span><span>ATK <b>${esc(fmt(f.mx.atk))}</b></span><span>DEF <b>${esc(fmt(defOf(f)))}</b></span><span>Vel. <b>${velOf(f)}</b></span></div>${resourceBar('HP', f.cur.hp, f.mx.hp, 'hp')}${resourceBar('CK', f.cur.ck, f.mx.ck, 'ck')}${resourceBar('AG', f.cur.ag, f.mx.ag, 'ag')}<div class="fighter-position-strip">${positionBadges(position)}</div><div class="fighter-state-strip">${f.cloneCount ? `<span class="state-chip state-chip--clone">Clones ×${f.cloneCount}</span>` : ''}${currentStates(f).filter(x => !x.startsWith('Clones das Sombras')).slice(0, 2).map(x => `<span class="state-chip">${esc(x)}</span>`).join('')}${currentStates(f).length > 3 ? `<span class="state-chip state-chip--more">+${currentStates(f).length - 3}</span>` : ''}</div></div>`;
   const avatar = `<span class="fighter-portrait" aria-hidden="true">${portrait(f.key, f.n)}</span>`;
   return `<section class="fighter-hud fighter-hud--${right ? 'right' : 'left'} ${active ? 'is-acting' : ''}" aria-label="${right ? 'Combatente 2' : 'Combatente 1'}: ${esc(f.n)}">${right ? `${identity}${avatar}` : `${avatar}${identity}`}</section>`;
 }
@@ -86,11 +94,11 @@ function maintainedCosts(f) {
   return costs;
 }
 
-function fighterStatus(f, slot) {
+function fighterStatus(f, slot, position) {
   const states = currentStates(f);
   const passives = CH[f.key].passives || ['Nenhuma passiva especial cadastrada.'];
   const costs = maintainedCosts(f);
-  return `<section class="status-fighter status-fighter--${slot}"><header><span class="status-slot">${slot === 'left' ? 'P1' : 'P2'}</span><b>${esc(f.n)}</b><span>${f.cloneCount ? `Clones ${f.cloneCount}/${f.cloneLimit}` : ''}</span></header><div class="status-chips">${states.length ? states.map(state => `<span>${esc(state)}</span>`).join('') : '<span class="status-empty">Sem estados ativos</span>'}</div>${costs.length ? `<p class="upkeep-list">Manutenção: ${costs.map(esc).join(' · ')}</p>` : ''}<details class="passive-details"><summary>Passivas cadastradas (${passives.length})</summary><ul>${passives.map(item => `<li>${esc(item)}</li>`).join('')}</ul></details></section>`;
+  return `<section class="status-fighter status-fighter--${slot}"><header><span class="status-slot">${slot === 'left' ? 'P1' : 'P2'}</span><b>${esc(f.n)}</b><span>${f.cloneCount ? `Clones ${f.cloneCount}/${f.cloneLimit}` : ''}</span></header><div class="status-chips">${positionBadges(position)}${states.length ? states.map(state => `<span>${esc(state)}</span>`).join('') : '<span class="status-empty">Sem estados ativos</span>'}</div>${costs.length ? `<p class="upkeep-list">Manutenção: ${costs.map(esc).join(' · ')}</p>` : ''}<details class="passive-details"><summary>Passivas cadastradas (${passives.length})</summary><ul>${passives.map(item => `<li>${esc(item)}</li>`).join('')}</ul></details></section>`;
 }
 
 const ACTION_CATEGORIES = [
@@ -174,7 +182,7 @@ function buildActionPanel({G, me, ai, activeTab, selectedTechniqueId}) {
     const technique = original.hiraishinPrep ? {...original, count: Math.min(me.hiraishinPocket || 0, Math.max(1, Math.floor(Number(G.hiraishinPrepChoice) || 1)))} : original.t === 'clone' ? {...original, count: G.cloneChoice || 1} : original;
     G.ui.push(technique);
     const index = G.ui.length - 1;
-    const reason = why(me, ai, technique);
+    const reason = why(me, ai, technique,{ignorePositionReach:G.terrainChoice==='destroy'&&canChooseTerrainDestruction(G,me,technique)});
     const isSelected = selectedTechniqueId === technique.id;
     const stats = actionDetails(technique, me);
     const toggleLabel = ((technique.grp || (technique.t === 'flag' && (technique.ocular || technique.sensorLevel)) || (technique.persistentDefense && me.on[technique.id])) && me.on[technique.id]) ? 'Desativar ' : '';
@@ -182,10 +190,10 @@ function buildActionPanel({G, me, ai, activeTab, selectedTechniqueId}) {
   }).join('');
   const selectedIndex = G.ui.findIndex(technique => technique.id === selectedTechniqueId);
   const selected = selectedIndex >= 0 ? G.ui[selectedIndex] : null;
-  const selectedReason = selected ? why(me, ai, selected) : '';
+  const selectedReason = selected ? why(me, ai, selected,{ignorePositionReach:G.terrainChoice==='destroy'&&canChooseTerrainDestruction(G,me,selected)}) : '';
   const selectedStats = selected ? actionDetails(selected, me) : [];
   const selectedDescription = selected?.longDesc || selected?.desc || 'Sem descrição cadastrada para esta técnica.';
-  const preview = selected ? `<div class="action-preview__top"><span>Prévia da técnica</span><span class="rank-chip">${esc(selected.rk)}</span></div><h3>${esc(selected.n)}</h3><p class="action-preview__meta">${selectedStats.map(esc).join(' · ')}</p><p class="action-preview__description">${esc(selectedDescription)}</p>${terrainChoice(G, me, selected, selectedReason)}${selectedReason ? `<p class="action-preview__reason">Indisponível agora: ${esc(selectedReason)}</p>` : ''}<button type="button" class="confirm-action" onclick="confirmTechnique()" ${selectedReason ? 'disabled' : ''}>Confirmar ação</button>` : `<div class="action-preview__empty"><span class="preview-glyph">✦</span><b>Selecione uma técnica</b><p>Confira rank, custo, manutenção e descrição antes de confirmar.</p></div>`;
+  const preview = selected ? `<div class="action-preview__top"><span>Prévia da técnica</span><span class="rank-chip">${esc(selected.rk)}</span></div><h3>${esc(selected.n)}</h3><p class="action-preview__meta">${selectedStats.map(esc).join(' · ')}</p><p class="action-preview__description">${esc(selectedDescription)}</p>${terrainChoice(G, me, selected)}${selectedReason ? `<p class="action-preview__reason">Indisponível agora: ${esc(selectedReason)}</p>` : ''}<button type="button" class="confirm-action" onclick="confirmTechnique()" ${selectedReason ? 'disabled' : ''}>Confirmar ação</button>` : `<div class="action-preview__empty"><span class="preview-glyph">✦</span><b>Selecione uma técnica</b><p>Confira rank, custo, manutenção e descrição antes de confirmar.</p></div>`;
   let intro = '';
   if (!items.length && currentCategory.id === 'invocations') intro = '<p class="category-empty">Nenhuma técnica de invocação está cadastrada nesta versão do jogo.</p>';
   else if (!items.length && currentCategory.id === 'defensive') intro = '<p class="category-empty">Não há defesas persistentes nesta fase. Defesas reativas elegíveis aparecem quando o adversário usa uma técnica.</p>';
@@ -221,8 +229,8 @@ function terrainChip(G) {
   return `<div class="battle-arena__terrain is-${status.kind}" role="status"><b>${esc(status.label)}</b>${counter}</div>`;
 }
 
-function terrainChoice(G, me, selected, reason) {
-  if (!selected || reason || !canChooseTerrainDestruction(G, me, selected)) return '';
+function terrainChoice(G, me, selected) {
+  if (!selected || !canChooseTerrainDestruction(G, me, selected)) return '';
   const mode = G.terrainChoice === 'destroy' ? 'destroy' : 'attack';
   const note = mode === 'destroy'
     ? 'Destrói o solo, não atinge o oponente e não gasta o ataque do turno. Custos, recarga e limites valem normalmente.'
@@ -230,10 +238,11 @@ function terrainChoice(G, me, selected, reason) {
   return `<div class="terrain-choice" role="radiogroup" aria-label="Efeito da técnica"><button type="button" role="radio" aria-checked="${mode === 'attack'}" class="${mode === 'attack' ? 'is-selected' : ''}" onclick="setTerrainChoice('attack')">Atacar o oponente</button><button type="button" role="radio" aria-checked="${mode === 'destroy'}" class="${mode === 'destroy' ? 'is-selected' : ''}" onclick="setTerrainChoice('destroy')">Destruir o terreno</button><p>${esc(note)}</p></div>`;
 }
 
-export function renderBattleScreen({G, me, ai, current, activeTab, selectedTechniqueId, logExpanded, visualEvent = null, intro = false, soundEnabled = true}) {
+export function renderBattleScreen({G, me, ai, current, activeTab, selectedTechniqueId, logExpanded, visualEvent = null, intro = false, soundEnabled = true, positions = null}) {
   G.ui = [];
   const turnText = G.over ? 'COMBATE ENCERRADO' : G.paused ? 'PARTIDA PAUSADA' : current.h ? 'SUA VEZ' : G.cpuMode ? 'TURNO DA CPU' : 'VEZ DO OPONENTE';
   const canAct = !G.over && !G.paused && current === me && me.h && !G.pend && !me.izanamiSkip;
+  const fighterPositions = positions || {me: positionOf(G, me), ai: positionOf(G, ai)};
   const lastLog = G.log.length ? G.log[G.log.length - 1][1] : 'A luta ainda não começou.';
   const action = canAct ? buildActionPanel({G, me, ai, activeTab, selectedTechniqueId}) : '';
   const inactiveMessage = !G.over && !G.pend && current === me && me.h && me.izanamiSkip ? `<p class="battle-message">${esc(me.n)} perdeu este turno no loop do Izanami.</p>` : !G.over && !G.pend && !canAct ? `<p class="battle-message">${G.paused ? 'A partida está pausada.' : G.cpuMode ? 'A CPU está resolvendo a luta automaticamente.' : `Aguarde a jogada de ${esc(current.n)}.`}</p>` : '';
@@ -243,5 +252,5 @@ export function renderBattleScreen({G, me, ai, current, activeTab, selectedTechn
   const arena = BATTLE_ASSETS.backgrounds.default;
   const eventLabel = visualEvent ? visualEvent.kind === 'damage' && visualEvent.amount ? `−${fmt(visualEvent.amount)} HP` : ['blocked', 'evade', 'clone-break'].includes(visualEvent.kind) ? VISUAL_EVENT_LABELS[visualEvent.kind] : visualEvent.label || VISUAL_EVENT_LABELS[visualEvent.kind] || 'AÇÃO' : '';
   const callout = visualEvent ? `<div class="battle-arena__callout battle-arena__callout--${esc(visualEvent.kind)}" aria-hidden="true"><span>${esc(eventLabel)}</span></div>` : '';
-  return `<main class="battle-screen ${G.over ? 'is-over' : ''} ${G.paused ? 'is-paused' : ''} ${intro ? 'is-entering' : ''}"><header class="battle-header">${fighterHud(me, 'left', current, G)}<section class="round-display" aria-label="Estado do combate"><span class="round-display__brand"><i aria-hidden="true">忍</i>DUELO SHINOBI</span><span class="panel-eyebrow">RODADA</span><h1>${G.round}</h1><span class="round-display__mode">DUELO 1 × 1</span><span class="turn-badge ${current === me && me.h ? 'turn-badge--player' : ''}"><i></i>${turnText}</span></section>${fighterHud(ai, 'right', current, G)}</header><p class="orientation-hint">Para uma visão mais ampla, gire o dispositivo. Os painéis também continuam disponíveis nesta orientação.</p><section class="battle-arena" data-terrain="${terrainStatus(G).kind}" aria-label="Campo de batalha"><img class="battle-arena__background" src="${esc(arena)}" alt="" fetchpriority="high" onerror="this.remove()"><div class="battle-arena__veil"></div><div class="battle-arena__topline"><span>ARENA PROVISÓRIA</span><span>${G.over ? 'RESULTADO' : G.paused ? 'PAUSADO' : esc(lastLog)}</span></div>${terrainChip(G)}<div class="battle-arena__fighters">${stageFighter(me, 'left', current, G, visualEvent)}<span class="arena-versus" aria-hidden="true">VS</span>${stageFighter(ai, 'right', current, G, visualEvent)}</div>${callout}${groundline}</section><section class="battle-panels"><aside class="combat-panel status-panel"><header class="combat-panel__heading"><div><span class="panel-eyebrow">INFORMAÇÕES DA LUTA</span><h2>Estados e passivas</h2></div><span class="panel-side-label">2 COMBATENTES</span></header><div class="status-panel__content">${fighterStatus(me, 'left')}${fighterStatus(ai, 'right')}</div></aside><section class="action-panel-wrap">${action || inactiveMessage || result}</section>${logPanel(G, logExpanded)}</section>${footer(G, current, me, selectedTechniqueId, logExpanded, soundEnabled)}</main>`;
+  return `<main class="battle-screen ${G.over ? 'is-over' : ''} ${G.paused ? 'is-paused' : ''} ${intro ? 'is-entering' : ''}"><header class="battle-header">${fighterHud(me, 'left', current, G, fighterPositions.me)}<section class="round-display" aria-label="Estado do combate"><span class="round-display__brand"><i aria-hidden="true">忍</i>DUELO SHINOBI</span><span class="panel-eyebrow">RODADA</span><h1>${G.round}</h1><span class="round-display__mode">DUELO 1 × 1</span><span class="turn-badge ${current === me && me.h ? 'turn-badge--player' : ''}"><i></i>${turnText}</span></section>${fighterHud(ai, 'right', current, G, fighterPositions.ai)}</header><p class="orientation-hint">Para uma visão mais ampla, gire o dispositivo. Os painéis também continuam disponíveis nesta orientação.</p><section class="battle-arena" data-terrain="${terrainStatus(G).kind}" aria-label="Campo de batalha"><img class="battle-arena__background" src="${esc(arena)}" alt="" fetchpriority="high" onerror="this.remove()"><div class="battle-arena__veil"></div><div class="battle-arena__topline"><span>ARENA PROVISÓRIA</span><span>${G.over ? 'RESULTADO' : G.paused ? 'PAUSADO' : esc(lastLog)}</span></div>${terrainChip(G)}<div class="battle-arena__fighters">${stageFighter(me, 'left', current, G, visualEvent)}<span class="arena-versus" aria-hidden="true">VS</span>${stageFighter(ai, 'right', current, G, visualEvent)}</div>${callout}${groundline}</section><section class="battle-panels"><aside class="combat-panel status-panel"><header class="combat-panel__heading"><div><span class="panel-eyebrow">INFORMAÇÕES DA LUTA</span><h2>Estados e passivas</h2></div><span class="panel-side-label">2 COMBATENTES</span></header><div class="status-panel__content">${fighterStatus(me, 'left', fighterPositions.me)}${fighterStatus(ai, 'right', fighterPositions.ai)}</div></aside><section class="action-panel-wrap">${action || inactiveMessage || result}</section>${logPanel(G, logExpanded)}</section>${footer(G, current, me, selectedTechniqueId, logExpanded, soundEnabled)}</main>`;
 }

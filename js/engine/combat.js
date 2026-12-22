@@ -9,7 +9,7 @@ import {aiProfileFor} from './ai-techniques.js';
 import {recordAdaptiveMatch} from './ai-adaptive.js';
 import {markVisualEvent} from './visual-events.js';
 import {rememberObservedElementalTechnique} from './sharingan-copy.js';
-import {destroyTerrain,canChooseTerrainDestruction,RECOVERY_CYCLES} from './arena.js';
+import {destroyTerrain,canChooseTerrainDestruction,RECOVERY_CYCLES,isFlying,positionOf} from './arena.js';
 
 // Passiva Visão Analítica: técnica já vista causa menos dano
 function analytic(d,t){const v=CH[d.key].analyticSight;if(!v||!t.id)return 1;d.seen=d.seen||{};const known=!!d.seen[t.id];d.seen[t.id]=1;if(known)log(0,`Visão Analítica: ${d.n} já viu ${t.n} e reduz o dano em ${Math.round(v*100)}%.`);return known?1-v:1}
@@ -76,7 +76,7 @@ function defenseOpts(o,f,at,t){const r=[],list=[...CH[o.key].T,...(o.copiedTechn
   if(q.id=='yata'&&threat&&t.frontal!==false)r.push({n:'Ativar Espelho de Yata',kind:'yata-activate',tech:q,cost:cst(o,q,'ck')+cst(o,q,'ag'),desc:'Ativação e empunhadura custam CK 20.000 + AG 20.000; anula o golpe frontal.'});
  }
  if(canReact&&o.on.yata&&t.frontal!==false)r.push({n:'Bloquear com Espelho de Yata',kind:'yata',desc:'Anula ataques frontais enquanto o escudo está ativo.'});return r}
-export function attack(f,o,t){const G=S.G;if(t.nailsParalysis&&(o.nailsImmunityTurns||0)>0){log(0,`${o.n} está imune à Paralisia dos Pregos; ${t.n} não causa dano nem consome recursos.`);return}const completesHiraishinStep=!!(f.hiraishinFollowup&&t.t=='atk'&&!t.hiraishinStep);if(completesHiraishinStep){f.hiraishinFollowup=false;log(0,`${f.n} conclui o Segundo Passo com ${t.n}.`)}rememberObservedElementalTechnique(f,o,t,cst(f,t,'ck'));G.lastTech=t;G.lastFrom=f;markVisualEvent(G,t.genjutsu?'genjutsu':'attack',f,o,t);for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
+export function attack(f,o,t){const G=S.G;if(t.fromCrowSummon&&isFlying(positionOf(G,o))&&!isFlying(positionOf(G,f.isSummon?f.owner:f))){log(0,`${o.n} está voando e não pode ser alcançado pelo Corvo de Itachi.`);return}if(t.nailsParalysis&&(o.nailsImmunityTurns||0)>0){log(0,`${o.n} está imune à Paralisia dos Pregos; ${t.n} não causa dano nem consome recursos.`);return}const completesHiraishinStep=!!(f.hiraishinFollowup&&t.t=='atk'&&!t.hiraishinStep);if(completesHiraishinStep){f.hiraishinFollowup=false;log(0,`${f.n} conclui o Segundo Passo com ${t.n}.`)}rememberObservedElementalTechnique(f,o,t,cst(f,t,'ck'));G.lastTech=t;G.lastFrom=f;markVisualEvent(G,t.genjutsu?'genjutsu':'attack',f,o,t);for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
  if(t.consumeHiraishinKunaiOnUse){f.hiraishinPocket=Math.max(0,(f.hiraishinPocket||0)-1);log(0,`${f.n} consome 1 Kunai Hiraishin; ${f.hiraishinPocket} restam no bolso.`)}
  if(t.followupId){f.cd[t.followupId]=Math.max(f.cd[t.followupId]||0,cooldownOf(CH[f.key].T.find(q=>q.id==t.followupId)||{})+1);if(t.consumeClone&&f.cloneCount){f.cloneCount--;log(0,`${f.n} consome 1 Clone das Sombras como executor.`)}}
 	 const supplementary=!!(t.genjutsu||t.supplementary);if(t.genjutsu)f.genjutsuUsed=1;else if(!supplementary||t.sealFourSymbolsStart)f.atk=1;
@@ -84,7 +84,7 @@ export function attack(f,o,t){const G=S.G;if(t.nailsParalysis&&(o.nailsImmunityT
 	 if(t.id=='kunaiThrow')delete f.on.kunai;
 	 const consumedSide=t.eyeSide||(t.consumesEye==='nextAvailable'?(f.eyes.left?'left':f.eyes.right?'right':null):null);if(t.consumesEye&&consumedSide&&loseEye(f,consumedSide,!!(t.mangPower||t.mg)))log(0,`${f.n} perde os poderes do olho ${consumedSide} durante o restante desta luta.`);
 	 log(0,`${f.n} usa ${t.n}!${t.chatDesc||t.desc?' — '+(t.chatDesc||t.desc):''}`);
- if(t.mandatoryTerrainDestruction&&G.arena){const r=destroyTerrain(G,{by:G.P.indexOf(f),technique:t.id});if(r.ok)log(0,`${t.n} destrói o solo da arena${r.restarted?' de novo; a recuperação recomeça':''}. O terreno se recupera após ${RECOVERY_CYCLES} ciclos completos.`)}
+ if(t.mandatoryTerrainDestruction&&G.arena){const r=destroyTerrain(G,{by:G.P.indexOf(f),technique:t.id,depth:t.terrainDestructionDepth||'sub1'});if(r.ok)log(0,`${t.n} destrói o solo da arena${r.restarted?' de novo; a recuperação recomeça':''}.${r.expelled.length?` Expulsos do subsolo: ${r.expelled.map(target=>target.n).join(', ')}.`:''} O terreno se recupera após ${RECOVERY_CYCLES} ciclos completos.`)}
  if(t.clearsHiraishinTerrain)clearHiraishinTerrain();
  const end=()=>{S.render();if(supplementary){if(!f.h)S.schedule(()=>{if(!chk()&&S.continueTurn)S.continueTurn()},700);return}S.schedule(()=>{if(!chk())S.endTurn()},700)};
  if(t.t=='disc'){const d=1+Math.floor(Math.random()*8);log(0,`Discurso: rolou ${d} (precisa ≤6).`);if(d<=6){G.over=1;G.winnerSlot=G.P.indexOf(f);G.msg=`${f.n} convenceu ${o.n} e vence por W.O.!`;log(1,G.msg);recordAdaptiveMatch(G,S.SEL);S.render();return}return end()}
@@ -161,13 +161,32 @@ export function aiEsc(o,opts,at,t={}){
 // nem consumir a ação de ataque do turno.
 export function destroyTerrainByTechnique(f,o,t){
   const G=S.G;
-  if(!G||G.over||!G.arena||!canChooseTerrainDestruction(G,f,t)||why(f,o,t))return false;
+  if(!G||G.over||!G.arena||!canChooseTerrainDestruction(G,f,t)||why(f,o,t,{ignorePositionReach:true}))return false;
   for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
   f.use[t.id]=(f.use[t.id]||0)+1;
   const cd=cooldownOf(t);if(cd)f.cd[t.id]=cd+1;
-  const r=destroyTerrain(G,{by:G.P.indexOf(f),technique:t.id});
+  const r=destroyTerrain(G,{by:G.P.indexOf(f),technique:t.id,depth:t.terrainDestructionDepth||'sub1'});
   if(!r.ok)return false;
-  log(0,`${f.n} usa ${t.n} contra o terreno: o solo da arena é destruído${r.restarted?' de novo; a recuperação recomeça':''} e ${o.n} não é atingido. O terreno se recupera após ${RECOVERY_CYCLES} ciclos completos.`);
+  log(0,`${f.n} usa ${t.n} contra o terreno: o solo da arena é destruído${r.restarted?' de novo; a recuperação recomeça':''} e ${o.n} não é atingido.${r.expelled.length?` Expulsos do subsolo: ${r.expelled.map(target=>target.n).join(', ')}.`:''} O terreno se recupera após ${RECOVERY_CYCLES} ciclos completos.`);
   if(!chk())S.render();
+  return true;
+}
+
+export function summonTurnAction(unit,target,{fromCrowSummon=false}={}){
+  const G=S.G,owner=unit.owner;
+  G.lastTech=null;G.lastFrom=unit;
+  if(fromCrowSummon&&isFlying(positionOf(G,target))&&!isFlying(positionOf(G,owner))){
+    log(0,`${target.n} está voando e não pode ser alcançado pelo Corvo de Itachi.`);
+    return false;
+  }
+  const cost=1000;
+  if(unit.cur.ck<=cost){
+    log(0,`${unit.n} não tem CK suficiente para agir.`);
+    return false;
+  }
+  unit.cur.ck-=cost;
+  const power=unit.mx.atk||0,damage=power>defOf(target)?power:0;
+  if(damage)target.cur.hp-=damage;
+  log(0,`${unit.n} ataca ${target.n} com ATK ${fmt(power)}${damage?` e causa ${fmt(damage)} de dano`:' sem superar a DEF'}; CK −${fmt(cost)}.`);
   return true;
 }

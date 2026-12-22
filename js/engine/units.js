@@ -51,6 +51,8 @@ export const activeSummonsOf = (G, owner) =>
   (G?.sides?.[sideIndexOf(G, owner)]?.summons || []).filter(s => s.owner === owner && !s.defeated);
 
 export function canAddSummon(G, owner, definition = {}) {
+  const cooldown = owner.cd?.[`summon_${definition.key}`] || 0;
+  if (cooldown > 0) return {ok: false, reason: `Invocação em recarga por ${cooldown} turno(s)`};
   if (definition.edoTensei) return {ok: true, reason: ''};
   const used = activeSummonsOf(G, owner).filter(countsTowardSummonLimit).length;
   const limit = summonLimitOf(owner);
@@ -65,6 +67,9 @@ export function createSummonUnit(owner, definition) {
     isSummon: true,
     owner,
     edoTensei: !!definition.edoTensei,
+    interceptsArea: !!definition.interceptsArea,
+    maxTargets: definition.maxTargets ?? 1,
+    blocksFlyingTargetUnlessUserFlies: !!definition.blocksFlyingTargetUnlessUserFlies,
     mx: {hp: st.hp ?? 0, ck: st.ck ?? 0, ag: st.ag ?? 0, atk: st.atk ?? 0, def: st.def ?? 0},
     cur: {hp: st.hp ?? 0, ck: st.ck ?? 0, ag: st.ag ?? 0},
     on: {}, cd: {}, use: {},
@@ -88,5 +93,12 @@ export function removeSummon(G, unit) {
   if (!side) return false;
   unit.defeated = true;
   side.summons = side.summons.filter(x => x !== unit);
+  return true;
+}
+
+export function dismissSummonWithCooldown(G, owner, unit, turns = 1) {
+  if (!removeSummon(G, unit)) return false;
+  owner.cd = owner.cd || {};
+  owner.cd[`summon_${unit.key}`] = turns + 1;
   return true;
 }

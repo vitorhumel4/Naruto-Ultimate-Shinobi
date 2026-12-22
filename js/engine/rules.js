@@ -7,6 +7,7 @@ import {DIFF} from '../data/ai-levels.js';
 import {isCopyableElementalTechnique} from './sharingan-copy.js';
 import {readAdaptiveState,recordAdaptiveMatch} from './ai-adaptive.js';
 import {arenaBlock,OBSTACLE_RUN_ID} from './arena.js';
+import {canReachDepth,canReachHeight,DEPTH_RANK} from './movement.js';
 export {DIFF};
 export const fmt=n=>n>=9e8?'Ilimitado':Math.round(n).toLocaleString('pt-BR'),pick=a=>a[Math.floor(Math.random()*a.length)];
 export const val=(x,f)=>typeof x=='function'?x(f):x;
@@ -76,9 +77,10 @@ function hasListedEscapeNow(attacker,target,t){
  return false;
 }
 export function loseEye(f,side,mangPower=false){if(!['left','right'].includes(side)||!f.eyes[side])return false;f.eyes[side]=false;f.eyesLost=Number(!f.eyes.left)+Number(!f.eyes.right);if(mangPower){f.mangEyeLost=true;f.sus=0}if(f.eyesLost>=2)f.on.blind=99;return true}
-export function why(f,o,t){
+export function why(f,o,t,{ignorePositionReach=false}={}){
  if(f.bannedTechniqueId&&f.bannedTechniqueId==t.id)return'Banida por “A fraqueza do seu jutsu... Sou eu!”';
  {const blocked=S.G?.arena?arenaBlock(S.G,f,t,CH[f.key]?.T.some(x=>x.id===OBSTACLE_RUN_ID)||CH[f.key]?.groundMovement===true):'';if(blocked)return blocked}
+ if(t.t==='atk'&&S.G?.arena&&!ignorePositionReach){let defenderPosition=S.G.arena.positions?.[S.G.P.indexOf(o)];if(t.mandatoryTerrainDestruction&&S.G.arena.terrain?.destructible){const depth=DEPTH_RANK[defenderPosition?.depth||'ground']??0,limit=DEPTH_RANK[t.terrainDestructionDepth||'sub1']??1;if(depth>0&&depth<=limit)defenderPosition={...defenderPosition,height:'ground',depth:'ground'}}if(!f.hiraishinRangeAdvantage&&!canReachHeight(S.G.arena.positions?.[S.G.P.indexOf(f)],defenderPosition,t))return'O ataque não alcança a altura do alvo';if(!canReachDepth(f,defenderPosition,t,level=>canSense(f,level,o)))return'O ataque não alcança a profundidade do alvo'}
  if(f.izanamiSkip)return'Este turno foi perdido no loop do Izanami';
 	 if(t.humanOnly&&o&&(o.human===false||t.immuneKeys?.includes(o.key)))return'Izanami só afeta humanos; Kabuto e Zetsu são imunes';
 	 if(t.nailsParalysis&&o?.nailsImmunityTurns>0)return`Alvo imune à Paralisia dos Pregos por ${o.nailsImmunityTurns} turno(s)`;

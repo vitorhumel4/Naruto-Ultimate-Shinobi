@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 globalThis.setTimeout=()=>0;
-import {CH,CHARACTER_KIT_REGISTRY} from '../js/data/characters.js';
+import {CH,CHARACTER_KIT_REGISTRY,OBSTACLE_RUN_TECHNIQUE} from '../js/data/characters.js';
 import {UNIVERSAL_TECHNIQUES} from '../js/data/shared/techniques.js';
 import {S,mk,reactionOf,why,cooldownOf,cst,canSense,canPerceive,hasVisualContact,banEligible,chk,defOf} from '../js/engine/rules.js';
 import {act,setMode,tick,upkeep} from '../js/engine/effects.js';
@@ -23,9 +23,19 @@ for (const key of Object.keys(CH)) {
   assert.equal(new Set(ids).size,ids.length,`${key} não pode listar a mesma técnica mais de uma vez`);
   for (const id of ['kunai','taifis','kunaiThrow'])
     assert(CH[key].T.some(t=>t.id===id),`${key} precisa da técnica comum ${id}`);
+  assert(CH[key].T.some(t=>t.id===OBSTACLE_RUN_TECHNIQUE.id),`${key} precisa de Correr em Obstáculos universal`);
   if(!['itachi-crianca','shisui-crianca'].includes(key))assert(CH[key].T.some(t=>t.id==='shadowClone'),`${key} precisa da técnica comum shadowClone`);
 }
 assert(!CH['itachi-crianca'].T.some(t=>t.id==='shadowClone'),'Itachi Criança não recebe Clones das Sombras, ausentes da ficha');
+assert.equal(CH['naruto-waves'].T.find(t=>t.id==='unexpected').depth,'sub1','Ataque Inesperado herda o metadado de profundidade');
+{
+  const [fighter,target]=duel('itachi','sasuke'),obstacleRun=CH.itachi.T.find(t=>t.id==='obstacleRun'),initialCk=fighter.cur.ck;
+  assert.equal(why(fighter,target,obstacleRun),'','Correr em Obstáculos está disponível fora do kit de Naruto');
+  act(fighter,obstacleRun,target);
+  assert.equal(fighter.cur.ck,initialCk-1500);
+  upkeep(fighter);
+  assert.equal(fighter.cur.ck,initialCk-2000,'Correr em Obstáculos cobra 500 CK de manutenção');
+}
 {
   const universalIds=UNIVERSAL_TECHNIQUES.map(t=>t.id);
   assert.deepEqual(universalIds,['kunai','taifis','kunaiThrow'],'somente kunai, taijutsu e arremesso são compostos globalmente');
@@ -39,7 +49,7 @@ assert(!CH['itachi-crianca'].T.some(t=>t.id==='shadowClone'),'Itachi Criança n�
       assert(CH[version],`${version}: a versão declarada no kit precisa existir no registro final`);
       assert.equal(new Set(ids).size,ids.length,`${version}: kit não pode repetir IDs`);
       for(const id of ids){assert(catalogIds.includes(id),`${version}: ID ${id} precisa existir no catálogo de ${character}`);covered.add(id)}
-      const expected=[...universalIds,...catalog.filter(t=>ids.includes(t.id)).map(t=>t.id)];
+      const expected=[...universalIds,...catalog.filter(t=>ids.includes(t.id)).map(t=>t.id),OBSTACLE_RUN_TECHNIQUE.id];
       const actual=CH[version].T.map(t=>t.id).filter(id=>id!=='rockDome');
       assert.deepEqual(actual,expected,`${version}: a ficha final deve conter somente universais + IDs declarados no kit`);
     }
@@ -1425,7 +1435,7 @@ for (const key of ['sasuke','itachi'])assert(!CH[key].T.some(t=>t.id==='shisuiGe
 { // Shisui Criança: ficha, Tantō empunhável, Shuriken V.D.M.S e Passos Leves
   const child=CH['shisui-crianca'],ids=child.T.map(t=>t.id);
   assert.deepEqual(child.st,{atk:5000,def:4000,hp:8500,ag:8000,ck:15000},'atributos-base de Shisui Criança');
-  assert.deepEqual(ids,['kunai','taifis','kunaiThrow','shar','tanto','tantoStrike','rastro','gbf','shurikenVDMS'],'kit de Shisui Criança');
+  assert.deepEqual(ids,['kunai','taifis','kunaiThrow','shar','tanto','tantoStrike','rastro','gbf','shurikenVDMS','obstacleRun'],'kit de Shisui Criança');
   assert(!ids.includes('shadowClone'),'Shisui Criança não recebe Clones das Sombras, ausentes da ficha');
   assert(child.passives.some(x=>x.startsWith('Passos Leves')),'passiva Passos Leves');
   const vdms=id=>CH[id].T.find(t=>t.id==='shurikenVDMS');

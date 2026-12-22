@@ -7,6 +7,10 @@ import minato,{minatoVersions,MINATO_TECHNIQUES,MINATO_KITS} from '../characters
 import {UNIVERSAL_TECHNIQUES,ROCK_DOME} from './shared/techniques.js';
 import {elementsOf} from '../engine/elements.js';
 import {BALANCE} from './balance.js';
+export const OBSTACLE_RUN_TECHNIQUE=Object.freeze({
+ id:'obstacleRun',n:'Correr em Obstáculos',rk:'C',t:'flag',ck:1500,
+ up:Object.freeze({ck:500}),groundMovement:true
+});
 export const CH={};
 export const CHARACTER_KIT_REGISTRY={
  naruto:{catalog:NARUTO_TECHNIQUES,kits:NARUTO_KITS},
@@ -37,4 +41,15 @@ for(const [key,c] of Object.entries(CH)){
    }
   }
  }
+  if(!c.T.some(t=>t.id===OBSTACLE_RUN_TECHNIQUE.id))c.T.push({...OBSTACLE_RUN_TECHNIQUE});
+  const family=key.startsWith('naruto')?'naruto':key.startsWith('itachi')?'itachi':key.startsWith('sasuke')?'sasuke':null;
+  const stage2Metadata={
+   naruto:{unexpected:{depth:'sub1'},'Capacidade de Flutuar':{flightMax:'max'}},
+   itachi:{'Técnica dos 1000 Corvos: Voo':{flightMax:'max',ck:1000,up:{ck:500}}},
+   sasuke:{'Asas do Selo Amaldiçoado do Céu':{rk:'S',hp:1000,flightMax:'mid',maxDepth:'ground'}}
+  }[family]||{};
+  for(const [id,metadata] of Object.entries(stage2Metadata)){
+   const technique=c.T.find(t=>t.id===id||t.n===id);
+   if(technique)Object.assign(technique,metadata);
+  }
 }
