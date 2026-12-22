@@ -3,7 +3,7 @@ import {CH} from '../js/data/characters.js';
 import {renderBattleScreen} from '../js/battle-screen.js';
 import {destroyTerrainByTechnique} from '../js/engine/combat.js';
 import {tick} from '../js/engine/effects.js';
-import {createArenaState, destroyTerrain, groundDestroyed, groundIntact} from '../js/engine/arena.js';
+import {arenaBlock, createArenaState, destroyTerrain, groundDestroyed, groundIntact} from '../js/engine/arena.js';
 import {S, mk, why} from '../js/engine/rules.js';
 import {moveFighter} from '../js/engine/movement.js';
 
@@ -44,6 +44,10 @@ assert.match(selection, /Solo intacto/);
 assert.match(selection, /Destruir o terreno/);
 assert.match(selection, /Altura solo/);
 assert.match(selection, /Prof\. solo/);
+for (const character of Object.values(CH)) {
+  assert(character.T.some(item => item.id === 'obstacleRun'), `${character.n} has universal Correr em Obstáculos`);
+}
+assert.equal(CH['naruto-waves'].T.find(item => item.id === 'unexpected').depth, 'sub1');
 assert.equal(destroyTerrainByTechnique(player, opponent, technique), true);
 assert.equal(groundDestroyed(G), true);
 assert.equal(opponent.cur.hp, initialHp, 'destruir o terreno não causa dano ao oponente');
@@ -61,6 +65,7 @@ assert.match(why(player, opponent, {
   id: 'ground-test', n: 'Técnica de solo', t: 'atk', atk: 1000, needsIntactGround: true,
 }), /Requer solo intacto/);
 assert.equal(why(player, opponent, CH.naruto.T.find(item => item.id === 'obstacleRun')), '');
+assert.equal(arenaBlock(G, player, CH.naruto.T.find(item => item.id === 'obstacleRun')), '');
 
 moveFighter(G, opponent, {height: 'max'});
 assert.match(why(player, opponent, {id: 'short-test', n: 'Ataque curto', t: 'atk', atk: 1000}), /não alcança a altura/);

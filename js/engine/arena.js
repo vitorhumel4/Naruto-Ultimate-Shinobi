@@ -155,8 +155,8 @@ export function setPosition(G, fighter, patch = {}) {
 //   needsIntactGround  — depende de contato com solo intacto;
 //   entersUnderground  — entra no subsolo;
 //   groundMovement     — movimento terrestre que, com o solo destruído, exige Correr em Obstáculos.
-// "Correr em Obstáculos" só é exigido de quem pode se deslocar pelo chão (tem a técnica ou permissão
-// `groundMovement` no personagem) e não está voando; não é concedido a ninguém automaticamente.
+// "Correr em Obstáculos" fica disponível no catálogo de todos, mas precisa estar ativo para permitir
+// movimento terrestre sobre solo destruído; quem está voando não precisa dele.
 export function arenaBlock(G, f, t, hasGroundPermission = false) {
   if (t?.id === OBSTACLE_RUN_ID) return '';
   const arena = G?.arena;
