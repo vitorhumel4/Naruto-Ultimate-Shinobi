@@ -1,3 +1,4 @@
+import {GAMABUNTA_TECHNIQUE} from '../data/shared/summon-techniques.js';
 import {A,SHADOW_CLONE,GENERAL_KAI,SHURIKEN_VDMS} from '../data/shared/techniques.js';
 import {selectKit} from './kit-utils.js';
 
@@ -82,6 +83,9 @@ export const MINATO_KITS={
  'minato':KIT_CANONICO,
  'minato-full':KIT_FULL
 };
+
+MINATO_TECHNIQUES.push({...GAMABUNTA_TECHNIQUE});
+for(const kit of new Set(Object.values(MINATO_KITS)))kit.push(GAMABUNTA_TECHNIQUE.id);
 
 const versao=(key,n,st,kit,o)=>{
  const {reflexos=false,heroi=false,peso=false,legado=false,det=false,edo=false}=o;

@@ -1,3 +1,4 @@
+export {FLOAT_TECHNIQUES} from './shared/float.js';
 // Registro central de personagens
 import naruto,{narutoVersions,NARUTO_TECHNIQUES,NARUTO_KITS} from '../characters/naruto.js';
 import sasuke,{sasukeVersions,SASUKE_TECHNIQUES,SASUKE_KITS} from '../characters/sasuke.js';
@@ -44,7 +45,7 @@ for(const [key,c] of Object.entries(CH)){
   if(!c.T.some(t=>t.id===OBSTACLE_RUN_TECHNIQUE.id))c.T.push({...OBSTACLE_RUN_TECHNIQUE});
   const family=key.startsWith('naruto')?'naruto':key.startsWith('itachi')?'itachi':key.startsWith('sasuke')?'sasuke':null;
   const stage2Metadata={
-   naruto:{unexpected:{depth:'sub1'},'Capacidade de Flutuar':{flightMax:'max'}},
+   naruto:{unexpected:{depth:'sub1'}},
    itachi:{'Técnica dos 1000 Corvos: Voo':{flightMax:'max',ck:1000,up:{ck:500}}},
    sasuke:{'Asas do Selo Amaldiçoado do Céu':{rk:'S',hp:1000,flightMax:'mid',maxDepth:'ground'}}
   }[family]||{};

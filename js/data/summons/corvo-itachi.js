@@ -1,0 +1,16 @@
+export default {
+    key: 'itachi_crow',
+    n: 'Corvo de Itachi',
+    rank: 'SSS',
+    utilityOnly: true,
+    edoTensei: false,
+    size: 'small',
+    interceptsArea: false,
+    owners: ['itachi'],
+    summonCostCk: 10000,
+    maxPerBattle: 1,
+    maxTargets: 10,
+    genjutsuCost: {ck: 40000, hp: 20000},
+    blocksFlyingTargetUnlessUserFlies: true,
+    st: {atk: 15000, def: 10000, hp: 25000, ag: 40000, ck: 60000},
+};

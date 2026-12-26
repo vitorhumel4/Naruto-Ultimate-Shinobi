@@ -135,7 +135,7 @@ export function aiWantsTerrainDestruction(G, f, o, t) {
 // ---------- posicionamento (base da Etapa 2) ----------
 export const positionOf = (G, fighter) => {
   const index = G?.P?.indexOf(fighter) ?? -1;
-  return index >= 0 ? G.arena?.positions?.[index] || null : null;
+  return index >= 0 ? G.arena?.positions?.[index] || null : fighter?.duoPos || null;
 };
 export const isFlying = position => !!position && position.height !== 'ground';
 export const isUnderground = position => !!position && position.depth !== 'ground';

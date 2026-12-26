@@ -31,8 +31,9 @@ function createGame(ownerKey = 'naruto', opponentKey = 'sasuke') {
   const hp = opponent.cur.hp;
   const ck = summon.cur.ck;
   endTurn();
-  assert.equal(opponent.cur.hp, hp - summon.mx.atk, 'a summon acts after its owner ends a turn');
-  assert.equal(summon.cur.ck, ck - 1000, 'the summon pays its own CK cost');
+  assert.equal(opponent.cur.hp, hp - 500000, 'a summon acts after its owner ends a turn');
+  assert.equal(summon.cur.ck, ck, 'physical technique costs no CK');
+  assert.equal(summon.cur.ag, summon.mx.ag - 25000, 'the summon pays its own AG cost');
 
   summon.cur.hp = 0;
   G.i = 0;

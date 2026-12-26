@@ -1,3 +1,4 @@
+import {FLOAT_TECHNIQUES} from '../data/shared/float.js';
 import {A,needShar,SHADOW_CLONE,GENERAL_KAI,SHAR,MANG,KAI,PREV,SUST,FLOR,DRG,SUSATK,GEN_SHAR,SHARINGAN_COPY} from '../data/shared/techniques.js';
 import {selectKit} from './kit-utils.js';
 
@@ -25,6 +26,8 @@ export const SASUKE_KITS={
  'sasuke-academy':['shadowClone','generalKai','gbfSasuke'],
  'sasuke-waves':['shadowClone','generalKai','gbfSasuke','shar','sasukeWaterWalk','genShar','sasukeInstantMovement','sharinganCopy']
 };
+SASUKE_TECHNIQUES.push({...FLOAT_TECHNIQUES.sasuke});
+SASUKE_KITS.sasuke.push('flutuar');
 sasuke.T=selectKit(SASUKE_TECHNIQUES,SASUKE_KITS.sasuke,'sasuke');
 
 const sasukeAcademy={...sasuke,key:'sasuke-academy',n:'Sasuke — Academia',shadowCloneLimit:8,prideOfProdigy:true,surpriseVulnerability:true,st:{atk:4000,def:3500,hp:7000,ag:5500,ck:12000},passives:['Orgulho do Prodígio: uma vez por turno, ao acertar um ataque, 20% de chance de causar dano direto adicional ao HP equivalente a 25% do dano já causado após a mitigação normal.','Irmão do Gênio: ataques marcados como surpresa causam 25% de dano adicional a Sasuke, aplicado após a resolução da defesa.','Limite de 8 Clones das Sombras nesta fase.'],T:selectKit(SASUKE_TECHNIQUES,SASUKE_KITS['sasuke-academy'],'sasuke-academy')};

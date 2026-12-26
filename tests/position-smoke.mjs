@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {createArenaState,destroyTerrain,positionOf} from '../js/engine/arena.js';
+import {syncFighterPosition} from '../js/engine/movement.js';
+const f={on:{}},G={P:[f,{on:{}}],round:1,arena:createArenaState()};
+const T=[{id:'fly',t:'flag',flightMax:'mid'},{id:'dig',t:'flag',depth:'sub1'}];
+const sync=()=>syncFighterPosition(G,f,T);
+f.on.fly=99;sync();assert.equal(positionOf(G,f).height,'mid');
+delete f.on.fly;sync();assert.equal(positionOf(G,f).height,'ground');
+f.on.dig=99;sync();assert.equal(positionOf(G,f).depth,'sub1');
+destroyTerrain(G,{depth:'sub1'});sync();
+assert.equal(positionOf(G,f).depth,'ground');assert.ok(!f.on.dig);
+const {FLOAT_TECHNIQUES}=await import('../js/data/characters.js');
+const fl=FLOAT_TECHNIQUES.sasuke;
+f.on={rinnegan:99,flutuar:99};syncFighterPosition(G,f,[fl]);assert.equal(positionOf(G,f).height,'max');
+delete f.on.rinnegan;syncFighterPosition(G,f,[fl]);assert.equal(positionOf(G,f).height,'ground');assert.ok(!f.on.flutuar);
+console.log('position-smoke ok');

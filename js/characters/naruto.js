@@ -1,3 +1,5 @@
+import {GAMABUNTA_TECHNIQUE} from '../data/shared/summon-techniques.js';
+import {FLOAT_TECHNIQUES} from '../data/shared/float.js';
 import {A,SHADOW_CLONE,GENERAL_KAI} from '../data/shared/techniques.js';
 import {selectKit} from './kit-utils.js';
 
@@ -33,6 +35,10 @@ export const NARUTO_KITS={
  naruto:['shadowClone','generalKai','ras','rasg','rasFox','nineClaw','sabio','sensorSabio','manto1','kyu','adam','aras','sras','rsh','disc'],
  'naruto-waves':['shadowClone','generalKai','mantoZero','sexy','unexpected','megaRoar']
 };
+NARUTO_TECHNIQUES.push({...FLOAT_TECHNIQUES.naruto});
+NARUTO_KITS.naruto.push('flutuar');
+NARUTO_TECHNIQUES.push({...GAMABUNTA_TECHNIQUE});
+NARUTO_KITS.naruto.push(GAMABUNTA_TECHNIQUE.id);
 naruto.T=selectKit(NARUTO_TECHNIQUES,NARUTO_KITS.naruto,'naruto');
 
 const narutoWaves={...naruto,key:'naruto-waves',n:'Naruto — País das Ondas',shadowCloneLimit:12,improvisoPuro:true,st:{atk:4500,def:4000,hp:12000,ag:5500,ck:28000},passives:['Improviso Puro: contra ataques de Naruto classificados como surpresa, o defensor precisa de +1 nível de Reação para usar escapes ou defesas reativas.','Teimosia Inquebrável: quando luta ao lado de um aliado cuja soma dos atributos-base seja inferior à de Naruto, aumenta em 20% os atributos-base de Naruto. O modo 1v1 atual não tem aliados, portanto esse efeito não dispara neste protótipo.','Limite de 12 Clones das Sombras nesta fase.'],T:selectKit(NARUTO_TECHNIQUES,NARUTO_KITS['naruto-waves'],'naruto-waves')};

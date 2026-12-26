@@ -53,6 +53,8 @@ export const activeSummonsOf = (G, owner) =>
 export function canAddSummon(G, owner, definition = {}) {
   const cooldown = owner.cd?.[`summon_${definition.key}`] || 0;
   if (cooldown > 0) return {ok: false, reason: `Invocação em recarga por ${cooldown} turno(s)`};
+  if (definition.maxPerBattle && (owner.summonUses?.[definition.key] || 0) >= definition.maxPerBattle)
+    return {ok: false, reason: 'Limite de usos desta invocação nesta luta atingido'};
   if (definition.edoTensei) return {ok: true, reason: ''};
   const used = activeSummonsOf(G, owner).filter(countsTowardSummonLimit).length;
   const limit = summonLimitOf(owner);
@@ -73,6 +75,10 @@ export function createSummonUnit(owner, definition) {
     mx: {hp: st.hp ?? 0, ck: st.ck ?? 0, ag: st.ag ?? 0, atk: st.atk ?? 0, def: st.def ?? 0},
     cur: {hp: st.hp ?? 0, ck: st.ck ?? 0, ag: st.ag ?? 0},
     on: {}, cd: {}, use: {},
+    sus:0,turns:0,koto:0,kmark:0,kn:0,atk:0,genjutsuUsed:0,cloneCount:0,controlled:0,controlDamage:0,mentalControlTurns:0,
+    size: definition.size || 'small',
+    bodyTargets: BODY_SIZES[definition.size || 'small'],
+    waterWalk: !!definition.waterWalk,
     defeated: false
   };
 }
@@ -85,6 +91,7 @@ export function addSummon(G, owner, definition) {
   const unit = createSummonUnit(owner, definition);
   unit.sideIndex = sideIndex;
   G.sides[sideIndex].summons.push(unit);
+  (owner.summonUses ||= {})[definition.key] = (owner.summonUses[definition.key] || 0) + 1;
   return {ok: true, reason: '', unit};
 }
 
@@ -101,4 +108,20 @@ export function dismissSummonWithCooldown(G, owner, unit, turns = 1) {
   owner.cd = owner.cd || {};
   owner.cd[`summon_${unit.key}`] = turns + 1;
   return true;
+}
+
+export const BODY_SIZES=Object.freeze({small:1,medium:15,large:50,giant:100,colossal:150,immense:300});
+// Gigante ou maior: exige 50% dos alvos (corpo único), ataque ilimitado, selamento ou TP ofensivo.
+export function canHitSize(target,technique){
+  const body=target.bodyTargets??1;
+  if(body<BODY_SIZES.giant)return true;
+  if(technique.ilimitado||technique.seal||technique.fuuin||technique.offensiveTP)return true;
+  const ranks=['E','D','C','B','A','S','SS','SSS'],rank=ranks.indexOf(String(technique.rk||'').replace('+',''));
+  const min=body>=BODY_SIZES.immense?'SSS':body>=BODY_SIZES.colossal?'SS':'S';
+  // Técnica sem rank explícito: vale só a regra dos 50%.
+  return (technique.maxTargets??1)>=body*.5&&(rank<0||rank>=ranks.indexOf(min));
+}
+export function reapSummons(G){
+  for(const side of G?.sides||[])for(const unit of [...side.summons])
+    if(unit.cur.hp<=0)dismissSummonWithCooldown(G,unit.owner,unit,1);
 }

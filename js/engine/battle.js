@@ -1,3 +1,6 @@
+import {setupDuo,duoAdvance,duoRoundDone} from './duo.js';
+import {canHitSize} from "./units.js";
+import {attackSummon,areaHit} from './combat.js';
 // Fluxo da luta: início, turnos e IA
 import {CH} from '../data/characters.js';
 import {AI_LEVELS,aiLevelFor} from '../data/ai-levels.js';
@@ -8,6 +11,7 @@ import {assessThreat} from './ai-threat.js';
 import {aiProfileFor,techniqueAllowedByThreat} from './ai-techniques.js';
 import {beginAdaptiveRun,adaptDuringMatch,recordAdaptiveMatch} from './ai-adaptive.js';
 import {isCopyableElementalTechnique} from './sharingan-copy.js';
+import {syncFighterPosition} from './movement.js';
 import {createArenaState,aiWantsTerrainDestruction} from './arena.js';
 import {activeSummonsOf,createBattleSides,dismissSummonWithCooldown} from './units.js';
 import {summonTurnAction} from './combat.js';
@@ -34,16 +38,21 @@ export function start(){
   S.G={P,order,i:0,round:1,log:[],over:0,pend:null,msg:'',cpuMode:!!SEL.cpu,paused:false,speed:SEL.speed||1,timer:0,pendingFn:null,
     adaptive:adaptive?{playerIndex:0,botIndex:1,lastRound:null}:null,adaptiveRecorded:false,winnerSlot:null,
     arena:createArenaState(SEL.arena||DEFAULT_ARENA_ID,P.length),sides:createBattleSides(P),terrainChoice:'attack'};
-  for(const f of P)if(f.bannedTechniqueId)log(1,`A fraqueza do seu jutsu... Sou eu!: Itachi bane ${CH[f===P[0]?P[1].key:P[0].key].T.find(t=>t.id==f.bannedTechniqueId)?.n||f.bannedTechniqueId} antes da luta.`);
+  if(SEL.duo){const units=SEL.duo.map((key,i)=>mk(key,i<2&&!SEL.cpu,SEL.d===4?2:SEL.d));units.forEach((u,i)=>u.aiMode=u.h?'human':'cpu');S.G.adaptive=null;setupDuo(S.G,units);
+    for(const f of units)if(CH[f.key].banAbility){const options=units.filter(u=>u.duoTeam!==f.duoTeam).flatMap(u=>CH[u.key].T.filter(banEligible).map(t=>({u,t}))).filter(x=>!x.u.bannedTechniqueId);
+      const power=x=>x.t.t=='atk'&&!x.t.genjutsu?val(x.t.atk,x.u)||0:0;
+      const pickBan=(f.h&&options.find(x=>x.t.id===SEL.banTechnique))||options.sort((a,b)=>power(b)-power(a))[0];
+      if(pickBan){pickBan.u.bannedTechniqueId=pickBan.t.id;log(1,`A fraqueza do seu jutsu... Sou eu!: ${f.n} bane ${pickBan.t.n} de ${pickBan.u.n}.`)}}}
+  for(const f of SEL.duo?[]:P)if(f.bannedTechniqueId)log(1,`A fraqueza do seu jutsu... Sou eu!: Itachi bane ${CH[f===P[0]?P[1].key:P[0].key].T.find(t=>t.id==f.bannedTechniqueId)?.n||f.bannedTechniqueId} antes da luta.`);
   if(adaptive)log(0,`IA Adaptativa começa no nível ${AI_LEVELS[adaptiveState.level].name}.`);
   if(adaptive&&SEL.cpu)log(0,'P1 usa uma IA fixa em Médio como jogador simulado; a CPU P2 adapta a dificuldade.');
   log(1,`${P[order[0]].n} começa (${CH[P[order[0]].key].alwaysFirst?'Relâmpago Amarelo da Folha':'maior AG ou sorteio'}).`);nextTurn()
 }
 
-export function nextTurn(){const G=S.G,owner=G.lastTurnOwner;G.lastTurnOwner=null;if(owner&&!G.over){const summon=activeSummonsOf(G,owner).find(unit=>!unit.edoTensei&&unit.cur.hp>0),target=G.P.find(unit=>unit!==owner);if(summon&&target){summonTurnAction(summon,target,{fromCrowSummon:summon.blocksFlyingTargetUnlessUserFlies});if(chk())return}}const f=cur();G.lastTech=null;f.turns++;f.atk=0;f.genjutsuUsed=0;f.izanamiSkip=false;f.mentalControlThisTurn=(f.mentalControlTurns||0)>0;if(f.mentalControlTurns>0)f.mentalControlTurns--;f.immobilizedThisTurn=f.controlled>0;if(f.immobilizedThisTurn){f.controlled--;if(f.controlDamage){f.cur.hp-=f.controlDamage;log(0,`${f.n} sofre ${fmt(f.controlDamage)} de dano enquanto está incapacitado (${f.controlled} turno(s) restante(s)).`)}else log(0,`${f.n} está imobilizado (${f.controlled} turno(s) restante(s)); só poderá usar técnicas instantâneas ou sem selos que sua ficha permita.`);if(f.controlled<=0)f.controlDamage=0}upkeep(f);{const rg=CH[f.key].regen;if(rg&&f.cur.hp>0&&f.cur.hp<f.mx.hp){const h=Math.min(f.mx.hp-f.cur.hp,Math.round(f.mx.hp*rg));f.cur.hp+=h;log(0,`${f.n} regenera ${fmt(h)} de HP (corpo de Edo Tensei).`)}}if(chk())return;
+export function nextTurn(){const G=S.G,owner=G.lastTurnOwner;G.lastTurnOwner=null;for(const unit of G.P)syncFighterPosition(G,unit,CH[unit.key]?.T);if(owner&&!G.over){const summon=activeSummonsOf(G,owner).find(unit=>!unit.edoTensei&&unit.cur.hp>0),target=G.P.find(unit=>unit!==owner);if(summon&&target){summonTurnAction(summon,target,{fromCrowSummon:summon.blocksFlyingTargetUnlessUserFlies});if(chk())return}}if(G.duo){duoAdvance(G,tick);if(G.over||chk())return}const f=cur();G.lastTech=null;f.turns++;f.atk=0;f.genjutsuUsed=0;f.izanamiSkip=false;f.mentalControlThisTurn=(f.mentalControlTurns||0)>0;if(f.mentalControlTurns>0)f.mentalControlTurns--;f.immobilizedThisTurn=f.controlled>0;if(f.immobilizedThisTurn){f.controlled--;if(f.controlDamage){f.cur.hp-=f.controlDamage;log(0,`${f.n} sofre ${fmt(f.controlDamage)} de dano enquanto está incapacitado (${f.controlled} turno(s) restante(s)).`)}else log(0,`${f.n} está imobilizado (${f.controlled} turno(s) restante(s)); só poderá usar técnicas instantâneas ou sem selos que sua ficha permita.`);if(f.controlled<=0)f.controlDamage=0}upkeep(f);{const rg=CH[f.key].regen;if(rg&&f.cur.hp>0&&f.cur.hp<f.mx.hp){const h=Math.min(f.mx.hp-f.cur.hp,Math.round(f.mx.hp*rg));f.cur.hp+=h;log(0,`${f.n} regenera ${fmt(h)} de HP (corpo de Edo Tensei).`)}}if(chk())return;
   if(f.izanamiTrapped){const threshold=Math.min(8,(f.izanamiLosses||0)+1),roll=Math.floor(Math.random()*8)+1;log(0,`Izanami: ${f.n} rola ${roll} no d8; precisa de ≤${threshold} para se libertar.`);if(roll<=threshold){f.izanamiTrapped=false;f.izanamiLosses=0;log(0,`${f.n} se liberta do loop do Izanami e pode agir neste turno.`)}else{f.izanamiLosses=threshold;f.izanamiSkip=true;log(0,`${f.n} permanece preso no loop e perde este turno (${threshold}/7 turnos perdidos).`);S.render();S.schedule(()=>{if(!chk())endTurn()},700);return}}
   S.render();if(!f.h)schedule(()=>aiTurn(f,opp(f)),800)}
-export function endTurn(){const G=S.G,ending=cur();for(const side of G.sides||[])for(const unit of [...side.summons])if(unit.defeated||unit.cur.hp<=0)dismissSummonWithCooldown(G,unit.owner,unit);G.lastTurnOwner=ending;if(ending.nailsImmunityTurns>0){ending.nailsImmunityTurns--;if(ending.nailsImmunityTurns===0)log(0,`${ending.n} deixa de estar imune à Paralisia dos Pregos.`)}ending.koto=0;ending.kn=0;ending.izanamiSkip=false;G.i++;if(G.i>1){G.i=0;tick();if(G.over){recordAdaptiveMatch(G,S.SEL);return}const adjustment=adaptDuringMatch(G);if(adjustment?.changed){const bot=G.P[G.adaptive.botIndex];S.SEL.adaptiveStart=bot.diff;S.SEL.adaptiveStartChanged=false;log(0,`IA Adaptativa ajusta para ${AI_LEVELS[bot.diff].name} após avaliar o HP dos dois combatentes.`);S.render()}}if(chk())return;if(G.i===0&&resolveExhaustionTieBreak())return;nextTurn()}
+export function endTurn(){const G=S.G,ending=cur();for(const side of G.sides||[])for(const unit of [...side.summons])if(unit.defeated||unit.cur.hp<=0)dismissSummonWithCooldown(G,unit.owner,unit);G.lastTurnOwner=ending;if(ending.nailsImmunityTurns>0){ending.nailsImmunityTurns--;if(ending.nailsImmunityTurns===0)log(0,`${ending.n} deixa de estar imune à Paralisia dos Pregos.`)}ending.koto=0;ending.kn=0;ending.izanamiSkip=false;G.i++;if(G.duo?duoRoundDone(G):G.i>1){G.i=0;tick();if(G.over){recordAdaptiveMatch(G,S.SEL);return}const adjustment=adaptDuringMatch(G);if(adjustment?.changed){const bot=G.P[G.adaptive.botIndex];S.SEL.adaptiveStart=bot.diff;S.SEL.adaptiveStartChanged=false;log(0,`IA Adaptativa ajusta para ${AI_LEVELS[bot.diff].name} após avaliar o HP dos dois combatentes.`);S.render()}}if(chk())return;if(!G.duo&&G.i===0&&resolveExhaustionTieBreak())return;nextTurn()}
 S.endTurn=endTurn;
 
 export function resolveExhaustionTieBreak(){
@@ -151,7 +160,8 @@ export function aiTurn(f,o){
   const level=aiLevelFor(f),T=[...CH[f.key].T,...(f.copiedTechniques||[])],threat=assessThreat(f,o,level);
   {const breaker=T.find(t=>t.t==='atk'&&aiWantsTerrainDestruction(G,f,o,t)&&!why(f,o,t));if(breaker&&Math.random()<level.activationChance&&destroyTerrainByTechnique(f,o,breaker)&&chk())return}
   if(Math.random()<level.activationChance){
-    let candidates=T.filter(t=>t.t!='atk'&&t.t!='disc'&&!t.noai&&!f.on[t.id]&&!why(f,o,t));
+    const call=T.find(t=>t.t=='summon'&&!activeSummonsOf(G,f).length&&!why(f,o,t));if(call)act(f,call,o);
+    let candidates=T.filter(t=>t.t!='summon'&&t.t!='atk'&&t.t!='disc'&&!t.noai&&!f.on[t.id]&&!why(f,o,t));
     candidates=candidates.filter(t=>{const u=upOf(t),copyCost=t.copyTechnique?(f.observedElementalTechnique?.ckPaid||0):0;return t.t=='koto'||((!t.ck||f.cur.ck-t.ck-copyCost>f.mx.ck*.3)&&(!u||!u.hp||f.cur.hp>f.mx.hp*.5))});
     candidates=candidates.filter(t=>t.t!='clone'||usefulActivation(f,o,t,T));
     candidates=candidates.filter(t=>t.copyTechnique&&f.observedElementalTechnique||t.id=='shar'&&f.key=='sasuke-waves'&&CH[o.key].T.some(isCopyableElementalTechnique)||techniqueAllowedByThreat(f,t,threat));
@@ -172,6 +182,9 @@ export function aiTurn(f,o){
     chosen=Math.random()<level.errorChance?pick(errorPool)[0]:considered[0][0];
   }
   S.render();
-  schedule(()=>{if(chosen&&!G.over)attack(f,o,chosen);else{log(0,`${f.n} encerra o turno.`);S.render();schedule(()=>{if(!G.over)endTurn()},600)}},700)
+  schedule(()=>{if(chosen&&!G.over){const unit=activeSummonsOf(G,o)[0];
+    // Mira a invocação se puder derrubá-la; senão, divide os golpes entre ela e o dono.
+    const power=unit?attackPowerAgainst(f,unit,chosen):0,aim=unit&&canHitSize(unit,chosen)&&power>unit.mx.def&&(power>=unit.cur.hp||Math.random()<.5);
+    if(!aim||!attackSummon(f,unit,chosen)){attack(f,o,chosen);const mate=G.duo&&(chosen.ilimitado||(chosen.maxTargets??1)>1)&&G.duo.units.find(u=>u.duoTeam===o.duoTeam&&u!==o&&u.cur.hp>0);if(mate)areaHit(f,mate,chosen);if(unit&&(chosen.ilimitado||(chosen.maxTargets??1)>1))areaHit(f,unit,chosen)}}else{log(0,`${f.n} encerra o turno.`);S.render();schedule(()=>{if(!G.over)endTurn()},600)}},700)
 }
 S.continueTurn=()=>{if(S.G&&!S.G.over){const f=cur();aiTurn(f,opp(f))}};

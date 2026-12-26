@@ -1,3 +1,6 @@
+import {SUMMONS} from '../data/summons.js';
+import {canHitSize,reapSummons} from "./units.js";
+import {dismissSummonWithCooldown} from './units.js';
 // Ataques, escapes, defesas reativas e reações
 import {CH} from '../data/characters.js';
 import {MOD,SUS} from '../data/shared/modes.js';
@@ -21,7 +24,12 @@ function activeExternalShield(f){return techniquesFor(f).find(t=>t.persistentDef
 function hitKillProtected(f){return !!(f.sus||activeExternalShield(f)||techniquesFor(f).some(t=>t.persistentDefense&&t.defenseLayer=='body'&&f.on[t.id]))}
 function adjustedPowers(at,t,defense){const attackElements=nonImmuneElements(elementsOf(t),[]),relation=compareElementalPower(attackElements,elementsOf(defense));return{attack:at*relation.attackFactor,defense:(defense.guardDef||0)*relation.defenseFactor,relation:relation.relation}}
 function applyHiraishinMark(f,o,consumeKunai=false){const slot=S.G.P.indexOf(f);o.hiraishinMarkedBy=o.hiraishinMarkedBy||{};if(o.hiraishinMarkedBy[slot]||(f.hiraishinMarkCount||0)>=10)return false;if(consumeKunai){if((f.hiraishinPocket||0)<=0)return false;f.hiraishinPocket--}o.hiraishinMarkedBy[slot]=true;f.hiraishinMarkCount=(f.hiraishinMarkCount||0)+1;log(0,`${f.n} aplica o Selo do Deus Voador do Trovão em ${o.n}; marca persistente (${f.hiraishinMarkCount}/10 alvos)${consumeKunai?'; 1 Kunai Hiraishin usada':''}.`);return true}
-export function estimateDamage(o,at,t={}){const elements=elementsOf(t),immune=elementalImmunities(o,t);if(isCompletelyImmune(elements,immune))return 0;const usable=nonImmuneElements(elements,immune);let power=at;
+export function estimateDamage(o,at,t={}){
+  // Óleo + Katon: direto no HP (ignora DEF), mas respeita imunidade.
+  if(o.oilCovered>0&&(t.el||t.grp)==='katon'&&baseDamage(o,Number.MAX_SAFE_INTEGER,t)>0)return at;
+  return baseDamage(o,at,t);
+}
+function baseDamage(o,at,t={}){const elements=elementsOf(t),immune=elementalImmunities(o,t);if(isCompletelyImmune(elements,immune))return 0;const usable=nonImmuneElements(elements,immune);let power=at;
  if(!t.ignoreExternal){const shield=activeExternalShield(o);if(shield){const adjusted=adjustedPowers(power,{...t,elements:usable},shield);if(adjusted.attack<=adjusted.defense)return 0;power=adjusted.attack}}
  if(t.hitKill&&!hitKillProtected(o))return o.cur.hp;
  if(t.directHp){if(t.ignoreExternal)return power;if(o.sus)return power>SUS[o.sus].d?power:0;return power}
@@ -30,8 +38,10 @@ export function estimateDamage(o,at,t={}){const elements=elementsOf(t),immune=el
 function hiraishinUnavailable(o){return !!(o.mentalControlThisTurn||o.mentalControlTurns>0||o.on.surprised||o.on.koto||o.koto||o.izanamiTrapped)}
 function hiraishinOption(o,t){if(t.clearsHiraishinTerrain||!o.key.startsWith('minato')||!(o.hiraishinTerrain>0)||(o.hiraishinUses||0)>=6||o.cur.ck<=5000||hiraishinUnavailable(o))return null;return{n:'Hiraishin defensivo — teleporte instantâneo',kind:'hiraishin',cost:5000,desc:`Fuga instantânea sem teste de Reação; ${6-(o.hiraishinUses||0)}/6 usos restantes. Exige terreno preparado e que Minato perceba o ataque; não funciona sob incapacitação mental.`}}
 function clearHiraishinTerrain(){for(const f of S.G.P){const count=f.hiraishinTerrain||0;if(count){f.hiraishinTerrain=0;log(0,`${f.n}: técnica de campo inteiro destrói ${count} kunai do Hiraishin ainda preparadas; ${f.hiraishinPocket||0} permanecem no bolso.`)}}}
-export function attackPowerAgainst(f,o,t={}){const raw=Math.round((val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&usesKunai(f,t)?t.kunaiBonus:0))*kunaiMult(f,t));if(!t.splitDamageWithClones)return raw;const targets=Number.isFinite(t.maxTargets)?Math.max(1,Math.floor(t.maxTargets)):1,clones=Math.max(0,o?.cloneCount||0);if(clones>=targets)return 0;return clones?Math.round(raw/targets):raw}
-export function escOpts(f,o,t){const r=[],a=attackPowerAgainst(f,o,t),cost=Math.max(1000,Math.round(a*.03)),agc=Math.max(2000,Math.round(a*.03)),rastro=rastroEscapeActive(f,t),rastroReady=!rastro||rastroEscapeReady(f,o,t),escapePrerequisitesMet=(!t.escapeRequiresSensor||canSense(o,t.escapeSensorLevel||1,f))&&reactionOf(o)>=Math.max(t.escapeMinReaction||0,rastro?2:0)&&rastroReady;
+const oilBonus=(o,t)=>o?.oilCovered>0&&(t.el||t.grp)==='katon'?50000:0;
+export function attackPowerAgainst(f,o,t={}){return basePower(f,o,t)+oilBonus(o,t)}
+function basePower(f,o,t={}){const raw=Math.round((val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&usesKunai(f,t)?t.kunaiBonus:0))*kunaiMult(f,t));if(!t.splitDamageWithClones)return raw;const targets=Number.isFinite(t.maxTargets)?Math.max(1,Math.floor(t.maxTargets)):1,clones=Math.max(0,o?.cloneCount||0);if(clones>=targets)return 0;return clones?Math.round(raw/targets):raw}
+export function escOpts(f,o,t){if(o.distracted){o.distracted=0;log(0,`${o.n} está distraído pelos corvos e não consegue reagir.`);return[]}const r=[],a=attackPowerAgainst(f,o,t),cost=Math.max(1000,Math.round(a*.03)),agc=Math.max(2000,Math.round(a*.03)),rastro=rastroEscapeActive(f,t),rastroReady=!rastro||rastroEscapeReady(f,o,t),escapePrerequisitesMet=(!t.escapeRequiresSensor||canSense(o,t.escapeSensorLevel||1,f))&&reactionOf(o)>=Math.max(t.escapeMinReaction||0,rastro?2:0)&&rastroReady;
  if(t.sealFourSymbolsFinish)return r;
 	 const perceived=canPerceive(f,o,t),hiraishin=perceived&&rastroReady?hiraishinOption(o,t):null;if(hiraishin)r.push(hiraishin);
 	 if(o.on.surprised)return r;
@@ -76,7 +86,8 @@ function defenseOpts(o,f,at,t){const r=[],list=[...CH[o.key].T,...(o.copiedTechn
   if(q.id=='yata'&&threat&&t.frontal!==false)r.push({n:'Ativar Espelho de Yata',kind:'yata-activate',tech:q,cost:cst(o,q,'ck')+cst(o,q,'ag'),desc:'Ativação e empunhadura custam CK 20.000 + AG 20.000; anula o golpe frontal.'});
  }
  if(canReact&&o.on.yata&&t.frontal!==false)r.push({n:'Bloquear com Espelho de Yata',kind:'yata',desc:'Anula ataques frontais enquanto o escudo está ativo.'});return r}
-export function attack(f,o,t){const G=S.G;if(t.fromCrowSummon&&isFlying(positionOf(G,o))&&!isFlying(positionOf(G,f.isSummon?f.owner:f))){log(0,`${o.n} está voando e não pode ser alcançado pelo Corvo de Itachi.`);return}if(t.nailsParalysis&&(o.nailsImmunityTurns||0)>0){log(0,`${o.n} está imune à Paralisia dos Pregos; ${t.n} não causa dano nem consome recursos.`);return}const completesHiraishinStep=!!(f.hiraishinFollowup&&t.t=='atk'&&!t.hiraishinStep);if(completesHiraishinStep){f.hiraishinFollowup=false;log(0,`${f.n} conclui o Segundo Passo com ${t.n}.`)}rememberObservedElementalTechnique(f,o,t,cst(f,t,'ck'));G.lastTech=t;G.lastFrom=f;markVisualEvent(G,t.genjutsu?'genjutsu':'attack',f,o,t);for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
+export function attack(f,o,t){resolveHit(f,o,t);if(f.on)delete f.on.crowLocate}
+function resolveHit(f,o,t){const G=S.G;if(t.fromCrowSummon&&isFlying(positionOf(G,o))&&!isFlying(positionOf(G,f.isSummon?f.owner:f))){log(0,`${o.n} está voando e não pode ser alcançado pelo Corvo de Itachi.`);return}if(t.nailsParalysis&&(o.nailsImmunityTurns||0)>0){log(0,`${o.n} está imune à Paralisia dos Pregos; ${t.n} não causa dano nem consome recursos.`);return}const completesHiraishinStep=!!(f.hiraishinFollowup&&t.t=='atk'&&!t.hiraishinStep);if(completesHiraishinStep){f.hiraishinFollowup=false;log(0,`${f.n} conclui o Segundo Passo com ${t.n}.`)}rememberObservedElementalTechnique(f,o,t,cst(f,t,'ck'));G.lastTech=t;G.lastFrom=f;markVisualEvent(G,t.genjutsu?'genjutsu':'attack',f,o,t);for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
  if(t.consumeHiraishinKunaiOnUse){f.hiraishinPocket=Math.max(0,(f.hiraishinPocket||0)-1);log(0,`${f.n} consome 1 Kunai Hiraishin; ${f.hiraishinPocket} restam no bolso.`)}
  if(t.followupId){f.cd[t.followupId]=Math.max(f.cd[t.followupId]||0,cooldownOf(CH[f.key].T.find(q=>q.id==t.followupId)||{})+1);if(t.consumeClone&&f.cloneCount){f.cloneCount--;log(0,`${f.n} consome 1 Clone das Sombras como executor.`)}}
 	 const supplementary=!!(t.genjutsu||t.supplementary);if(t.genjutsu)f.genjutsuUsed=1;else if(!supplementary||t.sealFourSymbolsStart)f.atk=1;
@@ -175,6 +186,7 @@ export function destroyTerrainByTechnique(f,o,t){
 export function summonTurnAction(unit,target,{fromCrowSummon=false}={}){
   const G=S.G,owner=unit.owner;
   G.lastTech=null;G.lastFrom=unit;
+  if(SUMMONS[unit.key]?.kit)return summonKitAction(unit,target);
   if(fromCrowSummon&&isFlying(positionOf(G,target))&&!isFlying(positionOf(G,owner))){
     log(0,`${target.n} está voando e não pode ser alcançado pelo Corvo de Itachi.`);
     return false;
@@ -188,5 +200,75 @@ export function summonTurnAction(unit,target,{fromCrowSummon=false}={}){
   const power=unit.mx.atk||0,damage=power>defOf(target)?power:0;
   if(damage)target.cur.hp-=damage;
   log(0,`${unit.n} ataca ${target.n} com ATK ${fmt(power)}${damage?` e causa ${fmt(damage)} de dano`:' sem superar a DEF'}; CK −${fmt(cost)}.`);
+  return true;
+}
+
+// Ataque contra invocação: mesmo fluxo de um ataque contra lutador.
+export function attackSummon(f,unit,t){
+  if(!canHitSize(unit,t)){log(0,`${t.n} não tem alvos suficientes para atingir ${unit.n}.`);return false}
+  if(why(f,unit,t))return false;
+  if(!CH[unit.key])Object.defineProperty(CH,unit.key,{value:{n:unit.n,st:unit.mx,T:[]},enumerable:false,configurable:true});
+  attack(f,unit,t);reapSummons(S.G);return true;
+}
+
+const elementOf=t=>t.el||t.grp;
+function summonReaches(t,target){
+  const p=positionOf(S.G,target);
+  if(!p)return true;
+  if(p.depth&&p.depth!=='ground')return false;
+  const h=p.height||'ground';
+  if(t.flood&&h!=='ground'&&h!=='low')return false;
+  return h==='ground'||(t.range==='medium'&&h!=='max')||t.range==='long';
+}
+function summonDamage(unit,target,t,shots=1){
+  const power=(unit.isSummon?t.atk+oilBonus(target,t):attackPowerAgainst(unit,target,t))*shots;
+  return estimateDamage(target,power,t);
+}
+// Golpe em área na invocação: tamanho, alcance, poder, imunidade e DEF. Não cobra custo de novo.
+export function areaHit(f,unit,t){
+  if(!canHitSize(unit,t)||!summonReaches(t,unit))return 0;
+  const damage=summonDamage(f,unit,t);
+  // Segundo inimigo no 2x2: reage por conta própria (evasiva ou defesa).
+  if(!unit.isSummon&&summonEscape(f,unit,t,damage))return 0;
+  unit.cur.hp-=damage;
+  log(0,`${t.n} também atinge ${unit.n}${damage?`: ${fmt(damage)} de dano`:', sem dano'}.`);
+  reapSummons(S.G);
+  return damage;
+}
+// Turno de uma invocação com kit próprio: usa a melhor técnica que pode pagar.
+function summonKitAction(unit,target){
+  const G=S.G,owner=unit.owner;
+  if(unit.flooded){G.arena.terrain.unusable=false;unit.flooded=false}
+  for(const id in unit.cd)if(unit.cd[id]>0)unit.cd[id]--;
+  const manual=!!(owner.h&&S.chooseSummonTechnique);
+  const usable=SUMMONS[unit.key].kit.filter(t=>!unit.cd[t.id]&&unit.cur.ck>=(t.ck||0)&&unit.cur.ag>=(t.ag||0)&&(!t.ownerCk||manual&&owner.cur.ck>t.ownerCk)&&summonReaches(t,target))
+    .map(t=>{const shots=t.shots?Math.min(t.shots,Math.floor(unit.cur.ck/t.ck)):1;return{t,shots,damage:summonDamage(unit,target,t,shots)}});
+  let pick;
+  if(manual)pick=S.chooseSummonTechnique(unit,usable);
+  else pick=usable.filter(x=>x.damage>0).sort((a,b)=>Math.min(b.damage,target.cur.hp)-Math.min(a.damage,target.cur.hp)||((a.t.ck||0)+(a.t.ag||0))*a.shots-((b.t.ck||0)+(b.t.ag||0))*b.shots)[0];
+  if(!pick){log(0,`${unit.n} não age neste turno.`);return false}
+  const {t,shots,damage}=pick;
+  unit.cur.ck-=(t.ck||0)*shots;unit.cur.ag-=t.ag||0;
+  if(t.ownerCk)owner.cur.ck-=t.ownerCk;
+  if(t.cool)unit.cd[t.id]=t.cool+1;
+  if(target.oilCovered>0)target.oilCovered--;
+  if(!(target.oilCovered>0&&t.el==='katon')&&summonEscape(unit,target,t,damage))return true;
+  if(t.oil){target.oilCovered=t.oil;target.controlled=Math.max(target.controlled||0,t.oil)}
+  if(t.bind){target.controlled=Math.max(target.controlled||0,t.bind);target.controlDamage=0}
+  if(t.flood){const p=positionOf(G,target);if(p)p.distance='medium'}
+  if(t.flood&&G.arena&&!G.arena.terrain.unusable){G.arena.terrain.unusable=true;unit.flooded=true}
+  target.cur.hp-=damage;
+  log(0,`${unit.n} usa ${t.n}${shots>1?` (${shots} tiros)`:''}${damage?`: ${fmt(damage)} de dano`:''}.`);
+  return true;
+}
+
+// Escape/defesa contra a invocação, com as mesmas opções de um ataque normal.
+function summonEscape(unit,target,t,damage){
+  if(!CH[unit.key])Object.defineProperty(CH,unit.key,{value:{n:unit.n,st:unit.mx,T:[]},enumerable:false,configurable:true});
+  const opts=escOpts(unit,target,t).filter(c=>(c.cost||0)<=target.cur.ck&&(c.ag||0)<=target.cur.ag&&(c.kind!=='defense'||(c.tech?.def||0)>=damage)&&!/kai|genjutsu/.test(c.kind));
+  const c=target.h?S.chooseEscape?.(target,t,opts):damage>0?opts[0]:null;
+  if(!c)return false;
+  target.cur.ck-=c.cost||0;target.cur.ag-=c.ag||0;
+  log(0,`${target.n}: ${c.n} contra ${t.n}.`);
   return true;
 }

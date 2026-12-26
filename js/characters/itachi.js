@@ -1,3 +1,4 @@
+import {CROW_TECHNIQUES} from '../data/shared/crow-techniques.js';
 import {A,SHAR,MANG,KAI,PREV,SUST,FLOR,GBF,DRG,SUSATK,ESM,GEN_SHAR,SHADOW_CLONE,GENERAL_KAI} from '../data/shared/techniques.js';
 import {selectKit} from './kit-utils.js';
 const needMang=f=>f.on.mang?0:'Requer Mangekyou';
@@ -55,6 +56,10 @@ export const ITACHI_KITS={
  'itachi':KIT_CANONICO,
  'itachi-full':KIT_FULL
 };
+
+// Corvos: do Massacre Uchiha em diante.
+ALL_T.push(...CROW_TECHNIQUES.map(t=>({...t})));
+for(const kit of new Set([KIT_MASSACRE,KIT_AKATSUKI,KIT_DOENTE,KIT_GUERRA,KIT_CANONICO,KIT_FULL]))kit.push(...CROW_TECHNIQUES.map(t=>t.id));
 
 const versao=(key,n,st,kit,o)=>{
  const {eco=0,visao=0,fluxo=0,massacre=false,corvos=false,ban=false,ferro=false,edo=false}=o;

@@ -83,6 +83,34 @@ export function applyTerrainDestructionToDepths(G, destructionDepth = 'sub1') {
   return expelled;
 }
 
+// Aplica voo/subsolo dos modos ativos (técnicas com flightMax ou depth) à posição.
+// positionBy guarda o modo responsável, para voltar ao solo quando ele acabar.
+export function syncFighterPosition(G, fighter, techniques = []) {
+  const pos = positionOf(G, fighter);
+  if (!pos) return;
+  // Perdeu o modo exigido: o voo acaba.
+  for (const t of techniques) {
+    if (t.requiresActive && fighter.on?.[t.id] && !t.requiresActive.some(id => fighter.on[id])) delete fighter.on[t.id];
+  }
+  const active = techniques.find(t => t.t === 'flag' && (t.flightMax || t.depth) && fighter.on?.[t.id]);
+  if (pos.positionBy && pos.positionBy !== active?.id) {
+    pos.height = 'ground';
+    pos.depth = 'ground';
+    delete pos.positionBy;
+  }
+  if (!active) return;
+  // Expulso do subsolo pela destruição do terreno: o modo termina.
+  if (pos.positionBy && active.depth && pos.depth === 'ground') {
+    delete fighter.on[active.id];
+    delete pos.positionBy;
+    return;
+  }
+  if (pos.positionBy) return;
+  pos.height = active.flightMax || 'ground';
+  pos.depth = active.depth || 'ground';
+  pos.positionBy = active.id;
+}
+
 export function moveFighter(G, fighter, {distance, height, depth} = {}) {
   const patch = {};
   if (distance) patch.distance = distance;

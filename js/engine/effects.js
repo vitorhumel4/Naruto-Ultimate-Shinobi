@@ -1,7 +1,11 @@
+import {addSummon,activeSummonsOf,dismissSummonWithCooldown} from './units.js';
+import {SUMMONS} from '../data/summons.js';
+import {CH} from '../data/characters.js';
+import {syncFighterPosition} from './movement.js';
 // Ativação/desativação de modos, custos contínuos e passagem de rodada
 import {MOD,SUS} from '../data/shared/modes.js';
 import {FLAG} from '../data/shared/flags.js';
-import {S,log,cst} from './rules.js';
+import {S,log,cst,why} from './rules.js';
 import {createCopiedTechnique,rememberObservedElementalTechnique} from './sharingan-copy.js';
 import {recordAdaptiveMatch} from './ai-adaptive.js';
 import {markVisualEvent} from './visual-events.js';
@@ -10,7 +14,13 @@ export function setMode(f,id,on,durationOverride){const b=MOD[id].b,s=on?1:-1;
  for(const k in b){f.mx[k]+=s*b[k];if(k!='atk'&&k!='def'){if(on)f.cur[k]+=b[k];else f.cur[k]=Math.min(f.cur[k],f.mx[k])}}
  if(on)f.on[id]=durationOverride??MOD[id].t??99;else delete f.on[id]}
 export function off(f,id){if(MOD[id]){setMode(f,id,0);if(id=='sabio'){f.cd.sabio=Math.max(f.cd.sabio||0,(MOD[id].cooldown||0)+1);if(f.on.sensorSabio){delete f.on.sensorSabio;log(0,`${f.n} desativa Sensor Sábio junto com o Modo Sábio.`)}}}else if(id=='sus')f.sus=0;else{delete f.on[id];if(id=='mang'&&f.sus)f.sus=0}}
-export function act(f,t,o){const G=S.G;const visualKind=t.t=='sus'?'susanoo':t.t=='mode'||(t.t=='flag'&&(t.ocular||t.sensorLevel))?'transform':'activate';markVisualEvent(G,visualKind,f,o,t);rememberObservedElementalTechnique(f,o,t,cst(f,t,'ck'));
+export function act(f,t,o){if(t.crow){
+  if(why(f,o,t))return;
+  if(f.on[t.id]){delete f.on[t.id];log(0,`${f.n} desativa ${t.n}.`)}
+  else{f.cur.ck-=cst(f,t,'ck');if(t.crow==='distract')o.distracted=1;else f.on[t.id]=99;log(0,`${f.n} usa ${t.n}.`)}
+  for(const unit of S.G?.arena?S.G.P:[])syncFighterPosition(S.G,unit,CH[unit.key]?.T);return}
+ if(t.t==='summon'){const own=activeSummonsOf(S.G,f).find(x=>x.key===t.summon);if(own){dismissSummonWithCooldown(S.G,f,own,1);log(0,`${f.n} desinvoca ${own.n}.`);return}if(why(f,o,t))return;f.cur.ck-=cst(f,t,'ck');addSummon(S.G,f,SUMMONS[t.summon]);log(0,`${f.n} usa ${t.n}.`);return}resolveAct(f,t,o);if(S.G?.arena)for(const unit of S.G.P)syncFighterPosition(S.G,unit,CH[unit.key]?.T)}
+function resolveAct(f,t,o){const G=S.G;const visualKind=t.t=='sus'?'susanoo':t.t=='mode'||(t.t=='flag'&&(t.ocular||t.sensorLevel))?'transform':'activate';markVisualEvent(G,visualKind,f,o,t);rememberObservedElementalTechnique(f,o,t,cst(f,t,'ck'));
  if(t.copyTechnique){const observation=f.observedElementalTechnique,copy=createCopiedTechnique(observation);if(!copy)return;const activationCost=cst(f,t,'ck'),observedCost=observation.ckPaid;f.cur.ck-=activationCost+observedCost;f.copyUsedTurn=f.turns;f.use[t.id]=(f.use[t.id]||0)+1;f.copiedTechniques=f.copiedTechniques||[];f.copiedTechniques.push(copy);log(0,`${f.n} ativa Sharingan Copiar e aprende ${copy.n.replace(/ \(Copiado\)$/,'')} de ${observation.sourceName}; CK −${activationCost.toLocaleString('pt-BR')} da cópia e −${observedCost.toLocaleString('pt-BR')} pelo jutsu observado. A cópia fica disponível até o fim da luta.`);return}
  if(t.t=='guard'&&t.persistentDefense&&f.on[t.id]){delete f.on[t.id];log(0,`${f.n} desativa ${t.n}.`);return}
  if(t.grp&&f.on[t.id]){off(f,t.id);log(0,`${f.n} desativa ${t.n}.`);return}
@@ -32,7 +42,9 @@ export function upkeep(f){const l=[];for(const id in f.on){const u=MOD[id]?MOD[i
  for(const[id,u,n]of l){const hp=u.hp||0;if((hp&&f.cur.hp<=hp)||(u.ck&&f.cur.ck<=u.ck)){off(f,id);if(id=='prev')f.cd.prev=3;log(0,`${n} de ${f.n} se desfaz por falta de recursos.`)}
   else{f.cur.hp-=hp;if(u.ck)f.cur.ck-=u.ck}}
 }
-export function tick(){const G=S.G;for(const f of G.P){for(const id in f.on)if(f.on[id]<99){if(--f.on[id]<=0){off(f,id);if(id=='rastro')f.cd.rastro=6;log(0,`${FLAG[id]?.n||MOD[id]?.n||id} de ${f.n} terminou.`)}}
+export function tick(){const G=S.G;for(const f of G.duo?G.duo.units.filter(u=>!u.out&&u.cur.hp>0):G.P){for(const id in f.on)if(f.on[id]<99){if(--f.on[id]<=0){off(f,id);if(id=='rastro')f.cd.rastro=6;log(0,`${FLAG[id]?.n||MOD[id]?.n||id} de ${f.n} terminou.`)}}
  for(const k in f.cd)if(f.cd[k]>0)f.cd[k]--}
  {const cycle=G.arena?advanceArenaCycle(G):null;if(cycle==='recovered')log(0,'O solo da arena se recuperou e volta a ficar utilizável.');else if(cycle==='counting')log(0,`O solo da arena segue destruído: faltam ${G.arena.terrain.cyclesLeft} ciclo(s) completo(s) para se recuperar.`)}
- G.round++;if(G.round>40){const[a,b]=G.P,pa=a.cur.hp/a.mx.hp,pb=b.cur.hp/b.mx.hp;G.over=1;G.round=40;G.winnerSlot=pa==pb?null:pa>pb?0:1;G.msg=pa==pb?'Empate: limite de 40 rodadas.':(pa>pb?a:b).n+' vence por pontos (maior % de HP após 40 rodadas).';log(1,G.msg);recordAdaptiveMatch(G,S.SEL);S.render()}}
+ if(G.duo)for(const unit of G.duo.units)syncFighterPosition(G,unit,CH[unit.key]?.T);
+ G.round++;if(G.round>40&&G.duo){const hp=[0,1].map(t=>G.duo.units.filter(u=>u.duoTeam===t&&!u.out).reduce((s,u)=>s+Math.max(0,u.cur.hp)/u.mx.hp,0));G.over=1;G.round=40;G.winnerSlot=hp[0]==hp[1]?null:hp[0]>hp[1]?0:1;G.msg=G.winnerSlot==null?'Empate: limite de 40 rodadas.':`Dupla ${G.winnerSlot+1} vence por pontos após 40 rodadas.`;log(1,G.msg);S.render();return}
+ if(G.round>40){const[a,b]=G.P,pa=a.cur.hp/a.mx.hp,pb=b.cur.hp/b.mx.hp;G.over=1;G.round=40;G.winnerSlot=pa==pb?null:pa>pb?0:1;G.msg=pa==pb?'Empate: limite de 40 rodadas.':(pa>pb?a:b).n+' vence por pontos (maior % de HP após 40 rodadas).';log(1,G.msg);recordAdaptiveMatch(G,S.SEL);S.render()}}
