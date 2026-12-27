@@ -1,4 +1,4 @@
-import {renderDuo} from './ui/duo.js';
+import {renderDuo,renderPanel} from './ui/duo.js';
 import {areaHit} from './engine/combat.js';
 import {canHitSize} from './engine/units.js';
 import {activeSummonsOf} from './engine/units.js';
@@ -26,7 +26,8 @@ function go(i){const G=S.G,t=G.ui[i],f=G.P[0],o=G.P[1];if(!f.h||!t||G.pend||G.ov
  if(t.genjutsuBoostMax){const raw=window.prompt(`CK para fortalecer ${t.n} (mínimo ${fmt(t.ck)}, máximo ${fmt(t.genjutsuBoostMax)}):`,String(t.ck));if(raw===null)return;const power=Number(raw.replace(/[.,\s]/g,''));if(!Number.isFinite(power)||power<t.ck||power>t.genjutsuBoostMax||power>=f.cur.ck){window.alert(`Informe um valor entre ${fmt(t.ck)} e ${fmt(Math.min(t.genjutsuBoostMax,f.cur.ck-1))} CK.`);return}attack(f,o,{...t,ck:power});return}
  const summon=t.t=='atk'&&activeSummonsOf(S.G,o)[0];
  const area=summon&&(t.ilimitado||(t.maxTargets??1)>1);
- if(summon&&!area&&confirm(`Atacar ${summon.n}? (Cancelar ataca ${o.n})`)){if(!attackSummon(f,summon,t))render()}
+ if(summon&&!area){const pick=run=>()=>{S.G.pend=null;run();render()};
+   S.G.pend={panel:true,opts:[],at:0,t,cb:pick(()=>{}),title:'Escolha o alvo',info:t.n,options:[{label:summon.n,run:pick(()=>attackSummon(f,summon,t))},{label:o.n,run:pick(()=>attack(f,o,t))},{label:'Cancelar',run:pick(()=>{})}]};render()}
  else if(t.t=='atk'||t.t=='disc'){attack(f,o,t);const mate=S.G.duo&&(t.ilimitado||(t.maxTargets??1)>1)&&S.G.duo.units.find(u=>u.duoTeam===o.duoTeam&&u!==o&&u.cur.hp>0);if(mate){areaHit(f,mate,t);chk();render()}if(area){areaHit(f,summon,t);chk();render()}}else{act(f,t,o);if(!chk())render()}}
 function esc(i){const p=S.G.pend;if(!p)return;let choice=i<0?null:p.opts[i];if(choice?.kind=='genjutsu-kai'||choice?.kind=='genjutsu-kai-exact'){const exact=choice.kind=='genjutsu-kai-exact',raw=window.prompt(`O Genjutsu custa ${fmt(p.t.ck)} CK. ${exact?'Informe exatamente esse custo':'Informe custo superior'} (disponível: ${fmt(S.G.P[0].cur.ck)}):`,String(choice.cost));if(raw===null)return;const power=Number(raw.replace(/[.,\s]/g,''));if(!Number.isFinite(power)||(exact?power!==p.t.ck:power<=p.t.ck)||power>S.G.P[0].cur.ck){window.alert(exact?'O Kai deve custar exatamente o CK gasto no Genjutsu.':'O Kai precisa superar o poder do Genjutsu.');return}choice={...choice,cost:power}}p.cb(choice)}
 function pass(){const G=S.G;if(!G.P[0].h||G.P[0].izanamiSkip||G.P[0].hiraishinFollowup||G.P[0].sealFourSymbolsFollowup||G.pend||G.over||cur()!==G.P[0])return;log(0,`${G.P[0].n} encerra o turno.`);endTurn()}
@@ -49,7 +50,7 @@ function reactionPrompt(p,me){const t=p.t;if(t.sealFourSymbolsStart)return'Card 
 
 function render(){const G=S.G,SEL=S.SEL,app=$('#app');
  if(!G){
-  app.classList.remove('app--battle');app.classList.add('app--setup');selectedTechniqueId=null;renderedTurnKey='';app.innerHTML=selectionScreen(SEL);renderDuo(app,startGame,render);{const rail=app.querySelector('.sel-phases__rail'),on=rail?.querySelector('.is-selected');if(rail&&on)rail.scrollLeft=on.offsetLeft-(rail.clientWidth-on.offsetWidth)/2}return
+  app.classList.remove('app--battle');app.classList.add('app--setup');selectedTechniqueId=null;renderedTurnKey='';app.innerHTML=selectionScreen(SEL);renderDuo(app,startGame,render);renderPanel(app);{const rail=app.querySelector('.sel-phases__rail'),on=rail?.querySelector('.is-selected');if(rail&&on)rail.scrollLeft=on.offsetLeft-(rail.clientWidth-on.offsetWidth)/2}return
  }
  app.classList.remove('app--setup');app.classList.add('app--battle');
  const me=G.P[0],ai=G.P[1],current=cur(),turnKey=`${G.round}:${G.i}:${current.key}:${current.turns}`;
@@ -57,17 +58,8 @@ function render(){const G=S.G,SEL=S.SEL,app=$('#app');
  const visualEvent=G.visualEvent&&G.visualEvent.id!==G.visualEventRenderedId?G.visualEvent:null;if(visualEvent)G.visualEventRenderedId=visualEvent.id;const intro=!G.visualIntroPlayed;G.visualIntroPlayed=true;
  let h=renderBattleScreen({G,me,ai,current,activeTab:selectedActionTab,selectedTechniqueId,logExpanded,visualEvent,intro,soundEnabled:battleSound.enabled,positions:{me:positionOf(G,me),ai:positionOf(G,ai)}});
  if(G.pend){const p=G.pend;h+=`<div class="ov"><div class="reaction-sheet"><span class="sheet-grip" aria-hidden="true"></span><b>${ai.n} usa ${p.t.n}!</b><p>${reactionPrompt(p,me)}</p>${p.opts.map((o,i)=>`<button onclick="esc(${i})"><b>${o.n}</b><small>${o.kind=='defense'?('Ativação: '+['ck','ag','hp'].filter(k=>o.tech[k]).map(k=>k.toUpperCase()+' '+fmt(o.tech[k])).join(' · ')+(upOf(o.tech)?' · Por turno: '+['ck','hp','ag'].filter(k=>upOf(o.tech)[k]).map(k=>k.toUpperCase()+' '+fmt(upOf(o.tech)[k])).join(' · '):'')):o.kind=='yata-activate'?'Custa CK '+fmt(o.tech.ck)+' + AG '+fmt(o.tech.ag):o.kind=='block'?'Custa AG '+fmt(o.ag):o.kind=='guard'?'Custo '+['ck','ag','hp'].filter(k=>o.tech[k]).map(k=>k.toUpperCase()+' '+fmt(cst(me,o.tech,k))).join(' · '):o.cost?'Custo total '+fmt(o.cost):o.ag?'Custa AG '+fmt(o.ag):'Sem custo'}${o.desc?` · ${o.desc}`:''}</small></button>`).join('')}<button class="go" onclick="esc(-1)">Receber o golpe</button></div></div>`}
- app.innerHTML=h;renderDuo(app,startGame,render);if(visualEvent)battleSound.play(visualEvent.kind);const l=$('#log');if(l&&logExpanded)l.scrollTop=l.scrollHeight
+ app.innerHTML=h;renderDuo(app,startGame,render);renderPanel(app);if(visualEvent)battleSound.play(visualEvent.kind);const l=$('#log');if(l&&logExpanded)l.scrollTop=l.scrollHeight
 }
 S.render=render;
 Object.assign(window,{SEL:S.SEL,render,start:startGame,go,esc,pass,setClones,setHiraishinKunai,togglePause,setSpeed,toggleEyes,setPicker,chooseCharacter,chooseFamily,toggleSound,newDuel(){S.G=null;render()}});render();
 
-// Escolha manual da técnica da invocação e da reação contra ela.
-const pickFrom=(title,list)=>list[Number(window.prompt(title))-1]??null;
-S.chooseSummonTechnique=(unit,usable)=>{
- const cats=['Ataque','Suplementar/Utilitário','Equipamento/Controle'],list=[];let text=`Turno de ${unit.n} (CK ${unit.cur.ck} · AG ${unit.cur.ag})`;
- for(const cat of cats){const group=usable.filter(x=>(x.t.cat||'Ataque')===cat);if(group.length)text+=`\n\n${cat}`;
-  for(const x of group){list.push(x);text+=`\n${list.length}. ${x.t.n} — dano ${x.damage}`}}
- return pickFrom(text+'\n\nDigite o número (vazio = não agir)',list);
-};
-S.chooseEscape=(target,t,opts)=>opts.length?pickFrom(`${target.n}: reagir a ${t.n}?\n${opts.map((c,i)=>`${i+1}. ${c.n}`).join('\n')}\n(vazio = receber o golpe)`,opts):null;
