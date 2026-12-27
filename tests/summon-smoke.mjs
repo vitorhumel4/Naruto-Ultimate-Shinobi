@@ -30,6 +30,7 @@ function createGame(ownerKey = 'naruto', opponentKey = 'sasuke') {
 
   const hp = opponent.cur.hp;
   const ck = summon.cur.ck;
+  opponent.cur.ck = opponent.cur.ag = 1; // sem recursos para esquivar
   endTurn();
   assert.equal(opponent.cur.hp, hp - 500000, 'a summon acts after its owner ends a turn');
   assert.equal(summon.cur.ck, ck, 'physical technique costs no CK');
