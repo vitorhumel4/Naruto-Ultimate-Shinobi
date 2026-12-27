@@ -1,56 +1,42 @@
-// Modo 2x2: o motor continua vendo um par em G.P = [dupla 1, dupla 2].
+import {S} from '../engine/rules.js';
 import {CH} from '../data/characters.js';
-import {createArenaState} from './arena.js';
+import {chooseTarget} from '../engine/duo.js';
 
-const alive=u=>!u.out&&u.cur.hp>0;
-export const teamAlive=(G,team)=>G.duo.units.some(u=>u.duoTeam===team&&alive(u));
-
-// Coloca dois lutadores no par ativo, levando a posição e as invocações de cada um.
-export function setPair(G,a,b){
-  [a,b].forEach((u,team)=>{G.P[team]=u;G.arena.positions[team]=u.duoPos});
-}
-export function setupDuo(G,units){
-  units.forEach((u,i)=>u.duoTeam=i<2?0:1);
-  const arena=createArenaState(G.arena.id,4);
-  units.forEach((u,i)=>{u.duoPos=arena.positions[i]});
-  // Duas equipes fixas: integrantes e invocações ficam no lado da equipe.
-  G.sides=[0,1].map(index=>({index,members:units.filter(u=>u.duoTeam===index),summons:[]}));
-  const speed=u=>(CH[u.key].alwaysFirst?Infinity:u.mx.ag);
-  G.duo={units,order:[...units].sort((a,b)=>speed(b)-speed(a)),turn:-1,actor:null};
-  G.order=[0,1];
-  setPair(G,units[0],units[2]);
-}
-// Próximo lutador vivo na iniciativa.
-export function duoAdvance(G,endRound){
-  const d=G.duo;
-  for(let step=0;step<d.order.length;step++){
-    d.turn++;
-    // Volta ao início da iniciativa: fecha a rodada se o fim de turno ainda não o fez.
-    if(d.turn>0&&d.turn%d.order.length===0){
-      if(!d.ticked)endRound();
-      d.ticked=false;
-      if(G.over)return;
-    }
-    const actor=d.order[d.turn%d.order.length];
-    if(!alive(actor))continue;
-    const enemies=d.units.filter(u=>u.duoTeam!==actor.duoTeam&&alive(u));
-    // A CPU foca quem tem menos HP; o humano pode trocar de alvo na tela.
-    const target=[...enemies].sort((a,b)=>a.cur.hp-b.cur.hp)[0];
-    d.actor=actor;
-    setPair(G,...(actor.duoTeam?[target,actor]:[actor,target]));
-    G.i=actor.duoTeam;
-    return actor;
+const el=(tag,style,text)=>{const n=document.createElement(tag);n.style.cssText=style||'';if(text)n.textContent=text;return n};
+// Painel das duplas na batalha; no menu, montagem das equipes.
+export function renderDuo(app,start,render){
+  const G=S.G,SEL=S.SEL;
+  if(!G){
+    const box=el('details',CARD+'margin:12px;padding:14px');box.append(el('summary','','Modo 2x2 (duplas)'));
+    const picks=['Jogador 1 · A','Jogador 1 · B','Jogador 2 (CPU) · C','Jogador 2 (CPU) · D'].map((label,i)=>{
+      const row=el('label','display:block;margin:6px 0',label+' '),select=el('select',CARD+'display:block;width:100%;padding:10px;margin-top:4px');
+      for(const key in CH)select.add(new Option(CH[key].n,key));
+      select.selectedIndex=i;row.append(select);box.append(row);return select});
+    const go=el('button','display:block;width:100%;padding:14px;margin-top:10px;border:0;border-radius:12px;background:#f0a04b;color:#1b1206;font-weight:bold','Iniciar 2x2');
+    go.onclick=()=>{SEL.duo=picks.map(p=>p.value);start();SEL.duo=null};
+    box.append(go);app.append(box);return;
   }
+  if(!G.duo)return;
+  const grid=el('div','display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;font-size:12px');
+  for(const u of [0,2,1,3].map(i=>G.duo.units[i])){
+    const dead=u.cur.hp<=0,acting=u===G.duo.actor,aimed=!acting&&G.P.includes(u);
+    const card=el('button',CARD+`text-align:left;padding:8px;border:2px solid ${u.duoTeam?'#d9534f':'#3b82f6'};opacity:${dead?.4:1}`);
+    card.append(el('div','font-weight:bold',`${acting?'▶ ':aimed?'🎯 ':''}${u.n}${dead?' (derrotado)':''}`),
+      el('div','',`HP ${Math.max(0,u.cur.hp)} · CK ${u.cur.ck} · AG ${u.cur.ag}`));
+    card.onclick=()=>{if(chooseTarget(G,u))render()};
+    grid.append(card);
+  }
+  grid.append(el('div','grid-column:1/-1',`Iniciativa: ${G.duo.order.filter(u=>u.cur.hp>0).map(u=>u.n).join(' → ')}`));
+  app.prepend(grid);
 }
-export function chooseTarget(G,target){
-  const actor=G.duo.actor;
-  if(!actor.h||G.pend||G.over||!alive(target)||target.duoTeam===actor.duoTeam)return false;
-  setPair(G,...(actor.duoTeam?[target,actor]:[actor,target]));
-  return true;
-}
-// A rodada acaba quando não resta ninguém vivo na iniciativa depois do atual.
-export function duoRoundDone(G){
-  const d=G.duo,done=!d.order.slice(d.turn%d.order.length+1).some(alive);
-  if(done)d.ticked=true;
-  return done;
+
+// Painel do jogo (sem caixas do navegador) para alvo e turno da invocação.
+const CARD='background:#141d2e;color:#e8eefc;border:1px solid #2b3a55;border-radius:12px;';
+export function renderPanel(app){
+  const p=S.G?.pend;if(!p?.panel)return;
+  const veil=el('div','position:fixed;inset:0;z-index:999;background:#050912d9;display:flex;align-items:flex-end;justify-content:center');
+  const box=el('div',CARD+'width:100%;max-width:560px;max-height:80%;overflow:auto;padding:14px');
+  box.append(el('div','font-size:20px;font-weight:bold;color:#f2c14e',p.title),el('div','margin:6px 0;color:#9fb0cc',p.info));
+  for(const o of p.options){const b=el('button',CARD+'display:block;width:100%;text-align:left;padding:12px;margin-top:8px;font-size:15px',o.label);b.onclick=o.run;box.append(b)}
+  veil.append(box);app.append(veil);
 }
