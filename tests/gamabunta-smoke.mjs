@@ -39,11 +39,12 @@ assert.ok(!canHitSize({bodyTargets:100},{maxTargets:50,rk:'A'}));assert.ok(canHi
 assert.ok(!canHitSize({bodyTargets:150},{maxTargets:75,rk:'S'}));assert.ok(!canHitSize({bodyTargets:300},{maxTargets:150,rk:'SS'}));
 {const {summonTurnAction}=await import('../js/engine/combat.js');const G=createGame('minato');const [f,o]=G.P;f.cur.ck=1e5;
  act(f,CH[f.key].T.find(x=>x.id==='summonGamabunta'),o);const unit=G.sides[0].summons[0],hp=o.cur.hp;
- assert.ok(unit.waterWalk);assert.ok(summonTurnAction(unit,o));assert.ok(o.cur.hp<hp);assert.ok(unit.cur.ck<unit.mx.ck||unit.cur.ag<unit.mx.ag);}
+ assert.ok(unit.waterWalk);o.cur.ck=o.cur.ag=1;f.h=false;assert.ok(summonTurnAction(unit,o));assert.ok(o.cur.hp<hp);assert.ok(unit.cur.ck<unit.mx.ck||unit.cur.ag<unit.mx.ag);}
 console.log('gamabunta-smoke ok');
 {const {estimateDamage}=await import('../js/engine/combat.js');const {S}=await import('../js/engine/rules.js');
-const G=createGame('minato');const [f,o]=G.P;o.h=false;o.cur.ck=o.cur.ag=0;f.h=true;f.cur.ck=1e5;
+const G=createGame('minato');const [f,o]=G.P;o.h=false;o.cur.ck=o.cur.ag=1;o.cur.hp=o.mx.hp=9e6;f.h=true;f.cur.ck=1e5;
 assert.equal(estimateDamage({...o,oilCovered:2},1,{el:'katon'}),1,'óleo+katon vai direto no HP');
 act(f,CH[f.key].T.find(x=>x.id==='summonGamabunta'),o);const unit=G.sides[0].summons[0];
-S.chooseSummonTechnique=(u,l)=>l.find(x=>x.t.id==='gbChicote');const {summonTurnAction}=await import('../js/engine/combat.js');
-summonTurnAction(unit,o);assert.equal(o.controlled,3,'chicote prende');console.log('ajustes ok')}
+const {summonTurnAction}=await import('../js/engine/combat.js');
+assert.equal(summonTurnAction(unit,o),'pending');S.G.pend.options.find(x=>x.label.includes('Chicote')).run();
+assert.equal(o.controlled,3,'chicote prende');assert.ok(S.G.pend.options.some(x=>x.label.startsWith('Ataque')),'segunda habilidade no mesmo turno');console.log('ajustes ok')}
