@@ -240,35 +240,62 @@ function summonKitAction(unit,target){
   const G=S.G,owner=unit.owner;
   if(unit.flooded){G.arena.terrain.unusable=false;unit.flooded=false}
   for(const id in unit.cd)if(unit.cd[id]>0)unit.cd[id]--;
-  const manual=!!(owner.h&&S.chooseSummonTechnique);
+  const manual=!!owner.h;
   const usable=SUMMONS[unit.key].kit.filter(t=>!unit.cd[t.id]&&unit.cur.ck>=(t.ck||0)&&unit.cur.ag>=(t.ag||0)&&(!t.ownerCk||manual&&owner.cur.ck>t.ownerCk)&&summonReaches(t,target))
     .map(t=>{const shots=t.shots?Math.min(t.shots,Math.floor(unit.cur.ck/t.ck)):1;return{t,shots,damage:summonDamage(unit,target,t,shots)}});
-  let pick;
-  if(manual)pick=S.chooseSummonTechnique(unit,usable);
-  else pick=usable.filter(x=>x.damage>0).sort((a,b)=>Math.min(b.damage,target.cur.hp)-Math.min(a.damage,target.cur.hp)||((a.t.ck||0)+(a.t.ag||0))*a.shots-((b.t.ck||0)+(b.t.ag||0))*b.shots)[0];
+  if(manual)return openSummonTurn(unit,target,usable,new Set());
+  const pick=usable.filter(x=>x.damage>0).sort((a,b)=>Math.min(b.damage,target.cur.hp)-Math.min(a.damage,target.cur.hp)||((a.t.ck||0)+(a.t.ag||0))*a.shots-((b.t.ck||0)+(b.t.ag||0))*b.shots)[0];
   if(!pick){log(0,`${unit.n} não age neste turno.`);return false}
-  const {t,shots,damage}=pick;
+  return performSummon(unit,target,pick);
+}
+// Turno completo: uma técnica de cada categoria, até o jogador encerrar.
+function openSummonTurn(unit,target,usable,used){
+  const G=S.G,owner=unit.owner,cat=t=>t.cat||'Ataque';
+  const left=usable.filter(x=>!used.has(cat(x.t))&&unit.cur.ck>=(x.t.ck||0)*x.shots&&unit.cur.ag>=(x.t.ag||0)&&(!x.t.ownerCk||owner.cur.ck>x.t.ownerCk));
+  const done=()=>{G.pend=null;S.render();G.resume?.()};
+  if(!left.length||target.cur.hp<=0){done();return'pending'}
+  G.pend={panel:true,opts:[],at:0,t:{n:unit.n},cb:done,title:`Turno de ${unit.n}`,
+    info:`HP ${fmt(unit.cur.hp)} · CK ${fmt(unit.cur.ck)} · AG ${fmt(unit.cur.ag)} · alvo: ${target.n}`,
+    options:[...left.map(x=>({label:`${cat(x.t)} · ${x.t.n} · dano ${fmt(x.damage)}`,run:()=>{G.pend=null;used.add(cat(x.t));performSummon(unit,target,x);if(!chk())openSummonTurn(unit,target,usable,used);S.render()}})),{label:'Encerrar turno da invocação',run:done}]};
+  S.render();return'pending';
+}
+function performSummon(unit,target,{t,shots,damage}){
+  const G=S.G,owner=unit.owner;
   unit.cur.ck-=(t.ck||0)*shots;unit.cur.ag-=t.ag||0;
   if(t.ownerCk)owner.cur.ck-=t.ownerCk;
   if(t.cool)unit.cd[t.id]=t.cool+1;
+  const oiled=target.oilCovered>0&&t.el==='katon';
   if(target.oilCovered>0)target.oilCovered--;
-  if(!(target.oilCovered>0&&t.el==='katon')&&summonEscape(unit,target,t,damage))return true;
-  if(t.oil){target.oilCovered=t.oil;target.controlled=Math.max(target.controlled||0,t.oil)}
-  if(t.bind){target.controlled=Math.max(target.controlled||0,t.bind);target.controlDamage=0}
-  if(t.flood){const p=positionOf(G,target);if(p)p.distance='medium'}
-  if(t.flood&&G.arena&&!G.arena.terrain.unusable){G.arena.terrain.unusable=true;unit.flooded=true}
-  target.cur.hp-=damage;
-  log(0,`${unit.n} usa ${t.n}${shots>1?` (${shots} tiros)`:''}${damage?`: ${fmt(damage)} de dano`:''}.`);
+  G.lastTech=t;G.lastFrom=unit;
+  const hit=()=>{
+    if(t.oil){target.oilCovered=t.oil;target.controlled=Math.max(target.controlled||0,t.oil)}
+    if(t.bind){target.controlled=Math.max(target.controlled||0,t.bind);target.controlDamage=0}
+    if(t.flood){if(G.arena&&!G.arena.terrain.unusable){G.arena.terrain.unusable=true;unit.flooded=true}const p=positionOf(G,target);if(p)p.distance='medium'}
+    target.cur.hp-=damage;
+    log(0,`${unit.n} usa ${t.n}${shots>1?` (${shots} tiros)`:''}${damage?`: ${fmt(damage)} de dano`:''}.`);
+  };
+  // Dois ou mais tiros exigem Velocidade 5.
+  const opts=oiled?[]:escapeOptions(unit,target,shots>1?{...t,esc:['v5']}:t,damage);
+  // Defensor humano: painel de reação do próprio jogo.
+  if(target.h&&opts.length){
+    G.pend={opts,at:damage,t,cb:c=>{G.pend=null;if(c)takeEscape(target,t,c);else hit();S.render();if(!chk())G.resume?.()}};
+    S.render();return'pending';
+  }
+  if(opts.length&&damage>0)takeEscape(target,t,opts[0]);else hit();
   return true;
 }
-
 // Escape/defesa contra a invocação, com as mesmas opções de um ataque normal.
-function summonEscape(unit,target,t,damage){
+function escapeOptions(unit,target,t,damage){
   if(!CH[unit.key])Object.defineProperty(CH,unit.key,{value:{n:unit.n,st:unit.mx,T:[]},enumerable:false,configurable:true});
-  const opts=escOpts(unit,target,t).filter(c=>(c.cost||0)<=target.cur.ck&&(c.ag||0)<=target.cur.ag&&(c.kind!=='defense'||(c.tech?.def||0)>=damage)&&!/kai|genjutsu/.test(c.kind));
-  const c=target.h?S.chooseEscape?.(target,t,opts):damage>0?opts[0]:null;
-  if(!c)return false;
+  return escOpts(unit,target,t).filter(c=>(c.cost||0)<=target.cur.ck&&(c.ag||0)<=target.cur.ag&&(c.kind!=='defense'||(c.tech?.def||0)>=damage)&&!/kai|genjutsu/.test(c.kind));
+}
+function takeEscape(target,t,c){
   target.cur.ck-=c.cost||0;target.cur.ag-=c.ag||0;
   log(0,`${target.n}: ${c.n} contra ${t.n}.`);
-  return true;
+}
+// Segundo alvo de área: usa automaticamente a primeira reação possível.
+function summonEscape(unit,target,t,damage){
+  const c=damage>0&&escapeOptions(unit,target,t,damage)[0];
+  if(!c)return false;
+  takeEscape(target,t,c);return true;
 }
