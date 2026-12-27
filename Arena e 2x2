@@ -1,0 +1,69 @@
+# Naruto: Duelo Shinobi: alterações sobre o jogo bass
+
+Versão atual: **etapa 11.1**. Os 11 smoke tests passam. `js/characters/shisui.js` (Clones de Rastro) não foi alterado.
+
+## Funcionalidades
+
+### Posicionamento
+- Modos de voo e subsolo passaram a mover o lutador, que volta ao solo quando o modo acaba.
+- Capacidade de Flutuar (Rank A, 1.000 CK + 500 por turno) no Naruto e no Sasuke Full, bloqueada até existirem os modos Rikudō e o Rinnegan.
+
+### Invocações
+- Um arquivo por invocação em `js/data/summons/`.
+- Gamabunta no Naruto Full e em todos os Minatos: ataque, derrota, desinvocar, recarga e uso pela CPU.
+- Kit da Gamabunta: Bomba de Chamas, Decapitação, Chicote, Turbulência, Tiro da Arma, Óleo, Tantō e Golpe do Sapo. Caminhada aquática (`waterWalk`).
+- Óleo + Katon vai direto no HP. O Chicote imobiliza, e a Turbulência inunda e empurra.
+- Turno da invocação em painel do jogo, com uma habilidade de cada categoria.
+- Escapes da Gamabunta cadastrados. A reação usa o painel do jogo e aparece no log.
+- Escala de tamanhos (1, 15, 50, 100, 150, 300 alvos), com exigência de rank para Gigante ou maior.
+- Limite de usos por luta nas invocações.
+
+### Corvos do Itachi (Massacre em diante)
+- Invocação dos 1000 Corvos, Dispersão, Dispersão Ofensiva, Imobilização e Voo.
+
+### Modo 2x2
+- Duas equipes de dois, turno individual por AG e escolha de alvo.
+- Derrota individual; a equipe só perde quando os dois caem.
+- Rodada, recargas e durações contadas uma vez a cada ciclo dos quatro.
+- Golpe em área no segundo inimigo, com esquiva ou defesa automática.
+- Banimento do Itachi considerando os dois adversários.
+
+## Arquivos novos
+- `js/engine/duo.js`
+- `js/ui/duo.js`
+- `js/data/shared/float.js`
+- `js/data/shared/summon-techniques.js`
+- `js/data/shared/crow-techniques.js`
+- `js/data/summons/index.js`
+- `js/data/summons/gamabunta.js`
+- `js/data/summons/corvo-itachi.js`
+- `js/data/summons/casa-caiu.js`
+- `js/data/summons/shinigami.js`
+- `tests/position-smoke.mjs`
+- `tests/gamabunta-smoke.mjs`
+- `tests/corvo-smoke.mjs`
+- `tests/duo-smoke.mjs`
+- `tests/dodge-smoke.mjs`
+
+## Arquivos alterados
+- `js/main.js`
+- `js/characters/`: `naruto.js`, `sasuke.js`, `minato.js`, `itachi.js`
+- `js/data/`: `characters.js`, `summons.js`
+- `js/engine/`: `arena.js`, `battle.js`, `combat.js`, `effects.js`, `movement.js`, `rules.js`, `units.js`
+- `tests/summon-smoke.mjs`
+
+## Pendências
+- Turno da invocação com foto e grade de ações igual à do V1.
+- Layout do 2x2 igual ao V1.
+- Cura e suporte no parceiro; técnicas combinadas.
+- IA de equipe no 2x2.
+- Segundo alvo de área: sem efeitos nem resistências especiais; não atinge a invocação dele.
+- Casa Caiu, Shinigami e Transformação Combinada ainda não entram no jogo.
+- Chicote sem a opção de prender na boca.
+- "Ocultar movimentos" dos corvos sem efeito.
+- Imunidades por tamanho (ex.: Katon contra Susanoo).
+- Balanceamento do custo de esquiva contra invocações grandes.
+- Conferir a interface atual no navegador.
+
+## Como aplicar
+Extraia o `etapa11-1-esquiva.zip` sobre o projeto, de preferência em uma branch separada. Se existir `js/data/shared/gamabunta-kit.js` no GitHub, apague-o.
