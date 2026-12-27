@@ -30,6 +30,6 @@ S.schedule=()=>{};
 {const g=fresh(),[a,b,c,d]=g.duo.units;g.duo.order=[a,b,c,d];endTurn();assert.equal(g.duo.actor,b,'mesma equipe em sequência');assert.equal(g.round,1);
  for(let i=0;i<3;i++)endTurn();assert.equal(g.round,2);
  addSummon(g,c,SUMMONS.gamabunta);assert.equal(g.sides[1].summons[0].owner,c);assert.equal(g.sides[0].summons.length,0);
- c.cd.x=2;for(let i=0;i<4;i++)endTurn();assert.equal(c.cd.x,1);
+ c.cd.x=2;for(let i=0;i<4;i++){endTurn();while(g.pend)g.pend.cb(null)}assert.equal(c.cd.x,1);
  c.cur.hp=0;d.cur.hp=0;endTurn();assert.ok(g.over);assert.equal(g.winnerSlot,0)}
 console.log('duo-smoke ok');process.exit(0);
