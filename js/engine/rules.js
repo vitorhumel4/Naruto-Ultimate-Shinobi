@@ -90,7 +90,7 @@ export function why(f,o,t,{ignorePositionReach=false}={}){
  if(f.forgotten?.includes(t.id))return'Esquecida pela Técnica de Apagar Memória';
  if(t.fx==='senjutsu'&&(f.senjutsu??250000)<t.amount)return'Reserva de Senjutsu insuficiente';
  if(t.fx==='senjutsu'&&(f.senjTurn||0)+t.amount>25000)return'Limite de 25.000 de Senjutsu por turno';
- if(t.fx==='quatroCantos'&&!activeSummonsOf(S.G||{},o).some(u=>u.key==='gamabunta'))return'Não há Gamabunta inimiga em campo';
+ if(t.fx==='quatroCantos'&&!activeSummonsOf(S.G||{},o).some(u=>SUMMONS[u.key]?.species==='toad'))return'Não há sapo inimigo em campo';
  if(t.fx==='casaSecreta')return'Use como reação quando for atacado';
  if(t.needsMate&&!S.G?.duo?.units.some(u=>u!==f&&u.duoTeam===f.duoTeam&&!u.out))return'Exige um parceiro (modo 2x2)';
  if(t.needsClone&&!(f.cloneCount>0))return'Exige clones em campo';

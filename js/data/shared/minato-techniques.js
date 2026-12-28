@@ -24,7 +24,7 @@ export const MINATO_NEW={
 };
 const S=['sabio'];
 MOD.overdrive={n:'Overdrive',b:{},up:{ck:1000}};
-const bij=(id,n,v,up)=>{MOD[id]={n,power:3,b:{atk:v,def:v},up:{ck:up}};return{id,n,rk:'SSS',t:'mode',grp:1,ck:id==='modoBiju'?50000:15000,requiresActive:K}};
+const bij=(id,n,v,up)=>{const extra=Math.max(0,v-600000);MOD[id]={n,power:3,b:{atk:extra,def:extra},up:{ck:up}};return{id,n,rk:'SSS',t:'mode',ck:id==='modoBiju'?50000:15000,requiresActive:K}};
 const fx=(id,n,rk,extra)=>({id,n,rk,t:'fx',fx:id,...extra});
 MINATO_NEW.hokage.push(
  fx('transferencia','Transferência de Chakra (ao parceiro, 2x2)','A',{ck:10000,cd:1}),

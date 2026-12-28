@@ -14,6 +14,7 @@ const KIT=Object.freeze([
 const ESC={gbChama:[],gbDecap:['cint','v3'],gbChicote:['v3'],gbTurbulencia:['cint','air'],gbTiro:['cint'],gbOleo:['cint'],gbTantou:['ev','cint'],gbTaijutsu:['ev','cint']};
 
 export default {
+    species: 'toad',
     key: 'gamabunta', size: 'large',
     n: 'Gamabunta',
     rank: 'SS',

@@ -286,7 +286,7 @@ function openSummonTurn(unit,target,usable,used){
   if(!left.length||target.cur.hp<=0){done();return'pending'}
   G.pend={panel:true,opts:[],at:0,t:{n:unit.n},cb:done,title:`Turno de ${unit.n}`,
     info:`HP ${fmt(unit.cur.hp)} · CK ${fmt(unit.cur.ck)} · AG ${fmt(unit.cur.ag)} · alvo: ${target.n}`,
-    options:[...left.map(x=>({label:`${cat(x.t)} · ${x.t.n} · dano ${fmt(x.damage)}`,run:()=>{G.pend=null;used.add(cat(x.t));performSummon(unit,target,x);if(!chk())openSummonTurn(unit,target,usable,used);S.render()}})),{label:'Encerrar turno da invocação',run:done}]};
+    options:[...left.map(x=>({label:x.t.id==='gbTantou'&&!unit.tanto?'Equipamento/Controle · Equipar Tantō':`${cat(x.t)} · ${x.t.n} · dano ${fmt(x.damage)}`,run:()=>{G.pend=null;used.add(cat(x.t));if(x.t.id==='gbTantou'&&!unit.tanto){unit.tanto=true;log(0,`${unit.n} equipa a Tantō.`)}else performSummon(unit,target,x);if(!chk())openSummonTurn(unit,target,usable,used);S.render()}})),{label:'Encerrar turno da invocação',run:done}]};
   S.render();return'pending';
 }
 function performSummon(unit,target,{t,shots,damage}){

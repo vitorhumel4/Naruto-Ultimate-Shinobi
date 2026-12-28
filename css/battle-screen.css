@@ -248,7 +248,7 @@ body:has(#app.app--battle) {
 .category-icon { width: 14px; height: 14px; flex: 0 0 auto; }
 .actions-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .78fr); gap: 5px; min-width: 0; min-height: 0; }
 .action-browser, .action-preview { min-width: 0; min-height: 0; overflow: hidden; border: 1px solid rgb(125 150 178 / 19%); border-radius: 4px; background: rgb(14 23 36 / 78%); }
-.action-browser__scroll { display: grid; align-content: start; gap: 3px; height: 100%; min-height: 0; overflow-y: auto; padding: 4px; scrollbar-width: thin; scrollbar-color: #52637a transparent; }
+.action-browser__scroll { display: grid; grid-auto-rows: max-content; align-content: start; gap: 3px; height: 100%; min-height: 0; overflow-y: auto; padding: 4px; scrollbar-width: thin; scrollbar-color: #52637a transparent; }
 .technique-choice { display: grid; gap: 2px; min-width: 0; min-height: 36px; padding: 5px 6px; border: 1px solid rgb(130 151 176 / 25%); border-radius: 4px; background: linear-gradient(100deg, rgb(28 42 60 / 92%), rgb(14 23 36 / 92%)); color: #edf1f6; text-align: left; }
 .technique-choice:hover:not(:disabled) { border-color: rgb(242 187 99 / 58%); background: #22344b; }
 .technique-choice.is-selected { border-color: #e7ad58; background: linear-gradient(100deg, rgb(131 85 36 / 34%), rgb(19 28 41 / 94%)); box-shadow: inset 2px 0 #f2bb63; }

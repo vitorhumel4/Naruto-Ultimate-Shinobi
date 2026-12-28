@@ -22,7 +22,7 @@ export function act(f,t,o){if(t.fx){if(why(f,o,t)||f.cd[t.id]>0)return;const G=S
   if(t.fx==='transferencia')mate.cur.ck=Math.min(mate.mx.ck,mate.cur.ck+t.ck);
   if(t.fx==='recuperacao'&&!mate.noHeal&&!mate.amaterasu)for(const k of ['ck','hp'])mate.cur[k]=Math.min(mate.mx[k],mate.cur[k]+20000);
   if(t.fx==='apagarMemoria')o.distracted=1;
-  if(t.fx==='quatroCantos')for(const u of activeSummonsOf(G,o))if(u.key==='gamabunta')dismissSummonWithCooldown(G,o,u,1);
+  if(t.fx==='quatroCantos')for(const u of activeSummonsOf(G,o))if(SUMMONS[u.key]?.species==='toad')dismissSummonWithCooldown(G,o,u,1);
   if(t.fx==='senjutsu'){f.senjutsu=(f.senjutsu??250000)-t.amount;f.senjTurn=(f.senjTurn||0)+t.amount;const k=t.side==='atk'?'senjAtk':'senjDef';f[k]=(f[k]||0)+t.amount*10;log(0,`${f.n} usa ${t.n}. Reserva de Senjutsu: ${f.senjutsu}.`);return}
   if(t.fx==='trigramas')o.trapped=2;
   if(t.fx==='ashinaSeal'){const h=S.G.arena&&positionOf(S.G,o)?.height;if(!h||h==='ground')o.ashina=2;else log(0,`${o.n} está no ar e evita o selo.`)}
