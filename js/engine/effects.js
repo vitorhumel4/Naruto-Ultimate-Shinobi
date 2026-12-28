@@ -1,3 +1,4 @@
+import {positionOf} from './arena.js';
 import {addSummon,activeSummonsOf,dismissSummonWithCooldown} from './units.js';
 import {SUMMONS} from '../data/summons.js';
 import {CH} from '../data/characters.js';
@@ -14,7 +15,23 @@ export function setMode(f,id,on,durationOverride){const b=MOD[id].b,s=on?1:-1;
  for(const k in b){f.mx[k]+=s*b[k];if(k!='atk'&&k!='def'){if(on)f.cur[k]+=b[k];else f.cur[k]=Math.min(f.cur[k],f.mx[k])}}
  if(on)f.on[id]=durationOverride??MOD[id].t??99;else delete f.on[id]}
 export function off(f,id){if(MOD[id]){setMode(f,id,0);if(id=='sabio'){f.cd.sabio=Math.max(f.cd.sabio||0,(MOD[id].cooldown||0)+1);if(f.on.sensorSabio){delete f.on.sensorSabio;log(0,`${f.n} desativa Sensor Sábio junto com o Modo Sábio.`)}}}else if(id=='sus')f.sus=0;else{delete f.on[id];if(id=='mang'&&f.sus)f.sus=0}}
-export function act(f,t,o){if(t.crow){
+export function act(f,t,o){if(t.fx){if(why(f,o,t)||f.cd[t.id]>0)return;const G=S.G;
+  for(const k of ['ck','ag'])if(t[k])f.cur[k]-=cst(f,t,k);
+  f.use[t.id]=(f.use[t.id]||0)+1;if(t.cd)f.cd[t.id]=t.cd+1;
+  const mate=G.duo?.units.find(u=>u!==f&&u.duoTeam===f.duoTeam&&!u.out);
+  if(t.fx==='transferencia')mate.cur.ck=Math.min(mate.mx.ck,mate.cur.ck+t.ck);
+  if(t.fx==='recuperacao'&&!mate.noHeal&&!mate.amaterasu)for(const k of ['ck','hp'])mate.cur[k]=Math.min(mate.mx[k],mate.cur[k]+20000);
+  if(t.fx==='apagarMemoria')o.distracted=1;
+  if(t.fx==='quatroCantos')for(const u of activeSummonsOf(G,o))if(u.key==='gamabunta')dismissSummonWithCooldown(G,o,u,1);
+  if(t.fx==='senjutsu'){f.senjutsu=(f.senjutsu??250000)-t.amount;f.senjTurn=(f.senjTurn||0)+t.amount;const k=t.side==='atk'?'senjAtk':'senjDef';f[k]=(f[k]||0)+t.amount*10;log(0,`${f.n} usa ${t.n}. Reserva de Senjutsu: ${f.senjutsu}.`);return}
+  if(t.fx==='trigramas')o.trapped=2;
+  if(t.fx==='ashinaSeal'){const h=S.G.arena&&positionOf(S.G,o)?.height;if(!h||h==='ground')o.ashina=2;else log(0,`${o.n} está no ar e evita o selo.`)}
+  if(t.fx==='influencia')f.infused=1;
+  if(t.fx==='clonesMovimento')f.finta=1;
+  if(t.fx==='clonesDistracao')f.decoys=t.decoys;
+  log(0,`${f.n} usa ${t.n}.`);return}
+ if(t.t==='reaper'){if(why(f,o,t))return;f.cur.ck-=cst(f,t,'ck');f.use[t.id]=1;S.G.lastTech={seal:true};S.G.lastFrom=f;o.cur.hp=0;f.reaper=3;log(1,`${f.n} usa ${t.n}: a alma de ${o.n} é selada. ${f.n} tem 2 turnos de vida.`);return}
+ if(t.crow){
   if(why(f,o,t))return;
   if(f.on[t.id]){delete f.on[t.id];log(0,`${f.n} desativa ${t.n}.`)}
   else{f.cur.ck-=cst(f,t,'ck');if(t.crow==='distract')o.distracted=1;else f.on[t.id]=99;log(0,`${f.n} usa ${t.n}.`)}

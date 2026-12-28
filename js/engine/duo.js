@@ -54,4 +54,3 @@ export function duoRoundDone(G){
   if(done)d.ticked=true;
   return done;
 }
-

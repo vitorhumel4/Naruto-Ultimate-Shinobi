@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {CH} from '../js/data/characters.js';
+const has=(k,id)=>CH[k].T.some(t=>t.id===id);
+for(const k of ['minato-hokage','minato-guerra','minato-full'])assert.ok(has(k,'choOdama'),k);
+for(const k of ['minato-guerra','minato-full'])assert.ok(has(k,'shikiFujin')&&has(k,'bijudama'),k);
+assert.ok(has('minato','shikiFujin')&&!has('minato','superRasengan')&&!has('minato','choOdama'));
+assert.ok(has('minato-full','superRasengan')&&!has('minato-guerra','superRasengan'));
+assert.ok(!has('minato-jonnin','choOdama')&&!has('minato-hokage','bijudama'));
+for(const id of ['transferencia','apagarMemoria'])assert.ok(has('minato-hokage',id)&&has('minato-full',id),id);
+for(const id of ['overdrive','modoBiju','comboRasengan','revolverSapo'])assert.ok(has('minato-full',id)&&!has('minato-guerra',id),id);
+console.log('minato-smoke ok');

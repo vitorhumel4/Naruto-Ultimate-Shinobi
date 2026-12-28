@@ -18,7 +18,8 @@ export const S={G:null,SEL:{me:'naruto',ai:'sasuke',d:1,adaptiveStart:readAdapti
 export const opp=f=>S.G.P[0]===f?S.G.P[1]:S.G.P[0],cur=()=>S.G.P[S.G.order[S.G.i]];
 export const log=(t,m)=>{S.G.log.push([t,m])};
 export const mk=(k,h,d)=>{const ch=CH[k],st=ch.st;return{key:k,n:ch.n,h,diff:d,mx:{...st},cur:{hp:st.hp,ck:st.ck,ag:st.ag},on:{},cd:{},use:{},sus:0,turns:0,koto:0,kmark:0,kn:0,atk:0,genjutsuUsed:0,cloneCount:0,cloneDef:ch.shadowCloneDef??1000,cloneLimit:ch.shadowCloneLimit??2,cloneChoice:1,controlled:0,controlDamage:0,mentalControlTurns:0,mentalControlThisTurn:false,izanamiTrapped:false,izanamiLosses:0,izanamiSkip:false,hiraishinPocket:k.startsWith('minato')?6:0,hiraishinTerrain:0,hiraishinUses:0,hiraishinMarkCount:0,speed:st.speed||1,baseReaction:st.reaction??1,range:'short',position:'ground',hidden:false,eyes:{left:true,right:true},eyesClosed:false,eyesLost:0,eyeSacrificed:false,mangEyeLost:false,bannedTechniqueId:''}};
-export function defOf(f){let d=f.sus?SUS[f.sus].d:f.mx.def;if(f.key=='sasuke')d+=Math.floor((1-f.cur.hp/f.mx.hp)*5e4);for(const t of [...CH[f.key].T,...(f.copiedTechniques||[])])if(t.persistentDefense&&t.defenseLayer=='body'&&f.on[t.id])d+=t.guardDef||0;return d}
+export function defOf(f){return baseDefOf(f)+(f.senjDef||0)}
+function baseDefOf(f){let d=f.sus?SUS[f.sus].d:f.mx.def;if(f.key=='sasuke')d+=Math.floor((1-f.cur.hp/f.mx.hp)*5e4);for(const t of [...CH[f.key].T,...(f.copiedTechniques||[])])if(t.persistentDefense&&t.defenseLayer=='body'&&f.on[t.id])d+=t.guardDef||0;return d}
 export function velOf(f){let v=f.speed||1;for(const k in f.on)if(MOD[k]&&MOD[k].vel)v=Math.max(v,MOD[k].vel);return v}
 function activeSensors(f,target=null){return CH[f.key].T.filter(t=>(t.sensor||t.sensorLevel)&&f.on[t.id]&&!(target?.on?.chakraMask&&(t.chakraSensor||t.commonSensor))&&(!t.sensorGround||(f.position==='ground'&&(!target||['ground','underground'].includes(target.position)))))}
 export function sensorLevel(f,target=null){return activeSensors(f,target).reduce((level,t)=>Math.max(level,t.sensorLevel||1),0)}
@@ -32,7 +33,8 @@ export const fieldReflex=(o,power)=>CH[o.key].fieldReflexes&&power>defOf(o)?1:0;
 // Sensoriamento Auditivo, Sharingan e Mangekyou Sharingan ativos do atacante impedem o Kawarimi do alvo.
 // O auditivo funciona de olhos fechados; os dōjutsus dependem de enxergar o alvo e de ter ao menos um olho.
 export const blocksKawarimi=(attacker,defender,t={})=>!!attacker.on.hearing||(!!(attacker.on.shar||attacker.on.mang)&&(attacker.eyesLost||0)<2&&canPerceive(attacker,defender,t));
-export function reactionOf(f){let r=f.baseReaction??1;if(f.eyesLost<2)for(const k in f.on){if(k=='shar')r=Math.max(r,3);if(k=='mang'||k=='prev')r=Math.max(r,4);if(MOD[k]&&MOD[k].react)r=Math.max(r,MOD[k].react)}return Math.max(r,advancedSensorLevel(f))}
+export function reactionOf(f,...rest){return baseReaction(f,...rest)+(f.finta||0)}
+function baseReaction(f){let r=f.baseReaction??1;if(f.eyesLost<2)for(const k in f.on){if(k=='shar')r=Math.max(r,3);if(k=='mang'||k=='prev')r=Math.max(r,4);if(MOD[k]&&MOD[k].react)r=Math.max(r,MOD[k].react)}return Math.max(r,advancedSensorLevel(f))}
 export function hasNature(f,nature){return CH[f.key].T.some(t=>t.id!==`rockDome`&&elementsOf(t).includes(nature))}
 export const upOf=t=>t.up||(t.t=='mode'&&MOD[t.id]?.up)||(t.t=='flag'&&FLAG[t.id]?.up)||(t.t=='sus'&&SUS[t.s]?.up)||null;
 export const rastroEscapeActive=(f,t)=>!!(f?.on?.rastro&&CH[f.key]?.rastroUser&&t?.t=='atk');
@@ -83,6 +85,21 @@ export function loseEye(f,side,mangPower=false){if(!['left','right'].includes(si
 export function why(f,o,t,{ignorePositionReach=false}={}){
  if(f.bannedTechniqueId&&f.bannedTechniqueId==t.id)return'Banida por “A fraqueza do seu jutsu... Sou eu!”';
  if(t.t==='summon'&&S.G?.sides){if(activeSummonsOf(S.G,f).some(x=>x.key===t.summon))return'';const check=canAddSummon(S.G,f,SUMMONS[t.summon]);if(!check.ok)return check.reason}
+ if(t.requiresSummon&&!activeSummonsOf(S.G||{},f).some(x=>x.key===t.requiresSummon))return'Invoque o Gamabunta primeiro';
+ if(t.t==='reaper'&&!(o?.controlled>0||o?.immobilizedThisTurn))return'Exige o alvo imobilizado';
+ if(f.forgotten?.includes(t.id))return'Esquecida pela Técnica de Apagar Memória';
+ if(t.fx==='senjutsu'&&(f.senjutsu??250000)<t.amount)return'Reserva de Senjutsu insuficiente';
+ if(t.fx==='senjutsu'&&(f.senjTurn||0)+t.amount>25000)return'Limite de 25.000 de Senjutsu por turno';
+ if(t.fx==='quatroCantos'&&!activeSummonsOf(S.G||{},o).some(u=>u.key==='gamabunta'))return'Não há Gamabunta inimiga em campo';
+ if(t.fx==='casaSecreta')return'Use como reação quando for atacado';
+ if(t.needsMate&&!S.G?.duo?.units.some(u=>u!==f&&u.duoTeam===f.duoTeam&&!u.out))return'Exige um parceiro (modo 2x2)';
+ if(t.needsClone&&!(f.cloneCount>0))return'Exige clones em campo';
+ if(t.t==='atk'&&f.on?.quatroSois)return'Sustentando a barreira: não pode atacar';
+ if(t.t==='atk'&&t.range==='short'&&f.trapped>0)return'Preso nos Oito Trigramas';
+ if(f.ashina>0&&t.ck)return'Chakra selado pelo Selo de Ashina';
+ if(t.needsImmobile&&!(o?.controlled>0||o?.immobilizedThisTurn))return'Exige o alvo imobilizado';
+ if((t.fx==='transferencia'||t.fx==='recuperacao')&&!S.G?.duo?.units.some(u=>u!==f&&u.duoTeam===f.duoTeam&&!u.out))return'Exige um parceiro (modo 2x2)';
+ if(t.fx&&t.max&&(f.use?.[t.id]||0)>=t.max)return'Limite de usos atingido';
  if(t.requiresActive&&!t.requiresActive.some(id=>f.on?.[id]))return'Requer o modo ou doujutsu correspondente ativo';
  {const blocked=S.G?.arena?arenaBlock(S.G,f,t,CH[f.key]?.T.some(x=>x.id===OBSTACLE_RUN_ID)||CH[f.key]?.groundMovement===true):'';if(blocked)return blocked}
  if(t.t==='atk'&&S.G?.arena&&!ignorePositionReach){let defenderPosition=S.G.arena.positions?.[S.G.P.indexOf(o)];if(t.mandatoryTerrainDestruction&&S.G.arena.terrain?.destructible){const depth=DEPTH_RANK[defenderPosition?.depth||'ground']??0,limit=DEPTH_RANK[t.terrainDestructionDepth||'sub1']??1;if(depth>0&&depth<=limit)defenderPosition={...defenderPosition,height:'ground',depth:'ground'}}if(!f.hiraishinRangeAdvantage&&!canReachHeight(S.G.arena.positions?.[S.G.P.indexOf(f)],defenderPosition,t))return'O ataque não alcança a altura do alvo';if(!canReachDepth(f,defenderPosition,t,level=>canSense(f,level,o)))return'O ataque não alcança a profundidade do alvo'}

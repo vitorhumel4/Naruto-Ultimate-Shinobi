@@ -1,3 +1,4 @@
+import {addMinatoTechniques} from '../data/shared/minato-techniques.js';
 import {GAMABUNTA_TECHNIQUE} from '../data/shared/summon-techniques.js';
 import {A,SHADOW_CLONE,GENERAL_KAI,SHURIKEN_VDMS} from '../data/shared/techniques.js';
 import {selectKit} from './kit-utils.js';
@@ -76,6 +77,8 @@ const KIT_GUERRA=[...KIT_HOKAGE,'sabio','chakraArm','sensorTerrestre'];
 const KIT_CANONICO=['shadowClone','generalKai','hiraishinPrep','hiraishinSeal','hiraishinTransport','hiraishinSecondStep','guidedThunder','flyingRaijinCut','rasenganMinato','rasenganSerial','rasgMinato','fourSymbolsSeal','fourSymbolsVessel','shadowShurikenClone','sensorMinato','sabio','chakraArm','shurikenMinato'];
 const KIT_FULL=['shadowClone','generalKai','hiraishinPrep','flyingRaijinCut','instantLightningSword','hiraishinSeal','hiraishinSecondStep','hiraishinTransport','guidedThunder','forca','sabio','sensorSabio','sensorMinato','sensorTerrestre','shadowShurikenClone','superLightFoot','rasenganMinato','rasenganSerial','fourSymbolsSeal','fourSymbolsVessel','rasgMinato','chakraArm','colete','katanaMinato','chakraBlades','ookiiKunai','throwOokiiKunai','paperBomb','bloodPill','foodPill','shurikenMinato','shurikenVDMS','spray','brickDoton','explosiveKawarimi','explosivePaper','directAttack','headbutt','fallingKick','knee','kumade','taijutsuBlock','teisho','fireball','greatFireball','fireProjectile','waterWall','waterProjectile','windPalm','windProjectile','lightningProjectile','earthProjectile'];
 export const MINATO_TECHNIQUES=MINATO;
+addMinatoTechniques(MINATO,{hokage:KIT_HOKAGE,guerra:KIT_GUERRA,full:KIT_FULL,canon:KIT_CANONICO});
+
 export const MINATO_KITS={
  'minato-jonnin':KIT_JONNIN,
  'minato-hokage':KIT_HOKAGE,

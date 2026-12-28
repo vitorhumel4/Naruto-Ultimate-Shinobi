@@ -1,3 +1,4 @@
+import {activeSummonsOf} from './units.js';
 import {SUMMONS} from '../data/summons.js';
 import {canHitSize,reapSummons} from "./units.js";
 import {dismissSummonWithCooldown} from './units.js';
@@ -18,7 +19,12 @@ import {destroyTerrain,canChooseTerrainDestruction,RECOVERY_CYCLES,isFlying,posi
 function analytic(d,t){const v=CH[d.key].analyticSight;if(!v||!t.id)return 1;d.seen=d.seen||{};const known=!!d.seen[t.id];d.seen[t.id]=1;if(known)log(0,`Visão Analítica: ${d.n} já viu ${t.n} e reduz o dano em ${Math.round(v*100)}%.`);return known?1-v:1}
 // Passiva Fluxo da Ilusão: genjutsu bem-sucedido devolve CK
 function genFlow(f){const v=CH[f.key].genjutsuFlow;if(!v||f.flowTurn===f.turns)return;f.flowTurn=f.turns;const g=Math.min(f.mx.ck-f.cur.ck,Math.round(f.mx.ck*v));if(g>0){f.cur.ck+=g;log(0,`Fluxo da Ilusão: ${f.n} recupera ${fmt(g)} CK ao prender o alvo no genjutsu.`)}}
-function elementalImmunities(f,t={}){const immune=new Set(CH[f.key].immuneElements||[]);for(const k in f.on)for(const e of MOD[k]?.immuneElements||[])immune.add(e);for(const e of SUS[f.sus]?.immuneElements||[])immune.add(e);if(f.on.mantoZero){const ranks={C:1,B:2,A:3,S:4,SS:5,SSS:6};if((ranks[t.rk]||99)<=ranks.S)immune.add('fire')}return[...immune]}
+function elementalImmunities(f,t={}){const immune=new Set(CH[f.key].immuneElements||[]);for(const k in f.on)for(const e of MOD[k]?.immuneElements||[])immune.add(e);for(const e of SUS[f.sus]?.immuneElements||[])immune.add(e);if(f.on.mantoZero){const ranks={C:1,B:2,A:3,S:4,SS:5,SSS:6};if((ranks[t.rk]||99)<=ranks.S)immune.add('fire')}
+  // Cabeça e Corpo Bijū: imunidade para o usuário e o parceiro protegido.
+  const guard=id=>f.on[id]||S.G?.duo?.units.some(u=>u.duoTeam===f.duoTeam&&u.on[id]);
+  if(guard('cabecaBiju')||guard('corpoBiju'))immune.add('fire');
+  if(guard('corpoBiju'))immune.add('lava');
+  return[...immune]}
 const techniquesFor=f=>[...CH[f.key].T,...(f.copiedTechniques||[])];
 function activeExternalShield(f){return techniquesFor(f).find(t=>t.persistentDefense&&t.defenseLayer=='external'&&f.on[t.id])}
 function hitKillProtected(f){return !!(f.sus||activeExternalShield(f)||techniquesFor(f).some(t=>t.persistentDefense&&t.defenseLayer=='body'&&f.on[t.id]))}
@@ -39,9 +45,17 @@ function hiraishinUnavailable(o){return !!(o.mentalControlThisTurn||o.mentalCont
 function hiraishinOption(o,t){if(t.clearsHiraishinTerrain||!o.key.startsWith('minato')||!(o.hiraishinTerrain>0)||(o.hiraishinUses||0)>=6||o.cur.ck<=5000||hiraishinUnavailable(o))return null;return{n:'Hiraishin defensivo — teleporte instantâneo',kind:'hiraishin',cost:5000,desc:`Fuga instantânea sem teste de Reação; ${6-(o.hiraishinUses||0)}/6 usos restantes. Exige terreno preparado e que Minato perceba o ataque; não funciona sob incapacitação mental.`}}
 function clearHiraishinTerrain(){for(const f of S.G.P){const count=f.hiraishinTerrain||0;if(count){f.hiraishinTerrain=0;log(0,`${f.n}: técnica de campo inteiro destrói ${count} kunai do Hiraishin ainda preparadas; ${f.hiraishinPocket||0} permanecem no bolso.`)}}}
 const oilBonus=(o,t)=>o?.oilCovered>0&&(t.el||t.grp)==='katon'?50000:0;
-export function attackPowerAgainst(f,o,t={}){return basePower(f,o,t)+oilBonus(o,t)}
+export function attackPowerAgainst(f,o,t={}){const base=basePower(f,o,t);return base+oilBonus(o,t)+(base>0?f.senjAtk||0:0)}
 function basePower(f,o,t={}){const raw=Math.round((val(t.atk,f)+(t.fis?f.mx.atk:0)+(t.kunaiBonus&&usesKunai(f,t)?t.kunaiBonus:0))*kunaiMult(f,t));if(!t.splitDamageWithClones)return raw;const targets=Number.isFinite(t.maxTargets)?Math.max(1,Math.floor(t.maxTargets)):1,clones=Math.max(0,o?.cloneCount||0);if(clones>=targets)return 0;return clones?Math.round(raw/targets):raw}
-export function escOpts(f,o,t){if(o.distracted){o.distracted=0;log(0,`${o.n} está distraído pelos corvos e não consegue reagir.`);return[]}const r=[],a=attackPowerAgainst(f,o,t),cost=Math.max(1000,Math.round(a*.03)),agc=Math.max(2000,Math.round(a*.03)),rastro=rastroEscapeActive(f,t),rastroReady=!rastro||rastroEscapeReady(f,o,t),escapePrerequisitesMet=(!t.escapeRequiresSensor||canSense(o,t.escapeSensorLevel||1,f))&&reactionOf(o)>=Math.max(t.escapeMinReaction||0,rastro?2:0)&&rastroReady;
+export function escOpts(f,o,t){
+  const caught=o.distracted||o.trapped>0;
+  const list=caught&&!o.distracted?[]:baseEsc(f,o,t);
+  // Casa Secreta: escapa de qualquer ataque percebido.
+  if(!caught&&!o.on?.quatroSois&&!(o.ashina>0)&&CH[o.key]?.T.some(x=>x.id==='casaSecreta')&&(o.use?.casaSecreta||0)<3&&!(o.cd?.casaSecreta>0)&&o.cur.ck>=10000&&reactionOf(o)>=1)
+    list.push({n:'Casa Secreta',cost:10000,kind:'casa-secreta'});
+  return list;
+}
+function baseEsc(f,o,t){if(o.distracted){o.distracted=0;log(0,`${o.n} está distraído pelos corvos e não consegue reagir.`);return[]}const r=[],a=attackPowerAgainst(f,o,t),cost=Math.max(1000,Math.round(a*.03)),agc=Math.max(2000,Math.round(a*.03)),rastro=rastroEscapeActive(f,t),rastroReady=!rastro||rastroEscapeReady(f,o,t),escapePrerequisitesMet=(!t.escapeRequiresSensor||canSense(o,t.escapeSensorLevel||1,f))&&reactionOf(o)>=Math.max(t.escapeMinReaction||0,rastro?2:0)&&rastroReady;
  if(t.sealFourSymbolsFinish)return r;
 	 const perceived=canPerceive(f,o,t),hiraishin=perceived&&rastroReady?hiraishinOption(o,t):null;if(hiraishin)r.push(hiraishin);
 	 if(o.on.surprised)return r;
@@ -86,7 +100,22 @@ function defenseOpts(o,f,at,t){const r=[],list=[...CH[o.key].T,...(o.copiedTechn
   if(q.id=='yata'&&threat&&t.frontal!==false)r.push({n:'Ativar Espelho de Yata',kind:'yata-activate',tech:q,cost:cst(o,q,'ck')+cst(o,q,'ag'),desc:'Ativação e empunhadura custam CK 20.000 + AG 20.000; anula o golpe frontal.'});
  }
  if(canReact&&o.on.yata&&t.frontal!==false)r.push({n:'Bloquear com Espelho de Yata',kind:'yata',desc:'Anula ataques frontais enquanto o escudo está ativo.'});return r}
-export function attack(f,o,t){resolveHit(f,o,t);if(f.on)delete f.on.crowLocate}
+export function attack(f,o,t){
+  // Senjutsu também soma alvos a técnicas que não são de alvo único.
+  const n=t.maxTargets||1;
+  if(f.senjAtk&&n>1)t={...t,maxTargets:n+(n<=15?5:n<=30?10:n<=50?15:20)};
+  // Quatro Sóis: desviam ataques em massa contra a dupla que sustenta a barreira.
+  if((t.maxTargets||1)>1&&S.G.duo?.units.some(u=>u.duoTeam===o.duoTeam&&u.on.quatroSois)){f.cur.ck-=t.ck?cst(f,t,'ck'):0;f.atk=1;log(0,`Os Quatro Sóis desviam ${t.n} para o alto.`);S.render();S.schedule(()=>{if(!chk())S.endTurn()},700);return}
+  // Influência da Kurama: reforça a próxima técnica de chakra puro.
+  if(f.infused&&t.id==='chakraArm'){f.senjAtk=(f.senjAtk||0)+250000;f.infused=0}
+  // Kata do Sapo: golpes curtos alcançam alvos em altura baixa.
+  if(f.on?.kataSapo&&t.range==='short')t={...t,lunge:true};
+  // Clone de isca intercepta um ataque de alvo único.
+  if(o.decoys>0&&(t.maxTargets||1)===1){o.decoys--;f.cur.ck-=t.ck?cst(f,t,'ck'):0;f.cur.ag-=t.ag?cst(f,t,'ag'):0;f.atk=1;log(0,`O clone de ${o.n} intercepta ${t.n}.`);f.senjAtk=0;S.render();S.schedule(()=>{if(!chk())S.endTurn()},700);return}
+  resolveHit(f,o,t);f.senjAtk=0;
+  // Casa Caiu: o sapo cai e é desinvocado (1 turno de recarga).
+  if(t.paralyze&&o.cur.hp>0){o.controlled=Math.max(o.controlled||0,t.paralyze);o.controlDamage=0}
+  if(t.id==='casaCaiu'){const u=activeSummonsOf(S.G,f).find(x=>x.key===t.requiresSummon);if(u)dismissSummonWithCooldown(S.G,f,u,1)}if(f.on)delete f.on.crowLocate}
 function resolveHit(f,o,t){const G=S.G;if(t.fromCrowSummon&&isFlying(positionOf(G,o))&&!isFlying(positionOf(G,f.isSummon?f.owner:f))){log(0,`${o.n} está voando e não pode ser alcançado pelo Corvo de Itachi.`);return}if(t.nailsParalysis&&(o.nailsImmunityTurns||0)>0){log(0,`${o.n} está imune à Paralisia dos Pregos; ${t.n} não causa dano nem consome recursos.`);return}const completesHiraishinStep=!!(f.hiraishinFollowup&&t.t=='atk'&&!t.hiraishinStep);if(completesHiraishinStep){f.hiraishinFollowup=false;log(0,`${f.n} conclui o Segundo Passo com ${t.n}.`)}rememberObservedElementalTechnique(f,o,t,cst(f,t,'ck'));G.lastTech=t;G.lastFrom=f;markVisualEvent(G,t.genjutsu?'genjutsu':'attack',f,o,t);for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
  if(t.consumeHiraishinKunaiOnUse){f.hiraishinPocket=Math.max(0,(f.hiraishinPocket||0)-1);log(0,`${f.n} consome 1 Kunai Hiraishin; ${f.hiraishinPocket} restam no bolso.`)}
  if(t.followupId){f.cd[t.followupId]=Math.max(f.cd[t.followupId]||0,cooldownOf(CH[f.key].T.find(q=>q.id==t.followupId)||{})+1);if(t.consumeClone&&f.cloneCount){f.cloneCount--;log(0,`${f.n} consome 1 Clone das Sombras como executor.`)}}
@@ -138,7 +167,8 @@ function resolveHit(f,o,t){const G=S.G;if(t.fromCrowSummon&&isFlying(positionOf(
  const res=c=>{G.pend=null;let avoided=false;
   if(c&&c.kind=='common-kai-escape'){o.cur.ck-=c.cost;avoided=true;log(0,`${o.n} escapa com Kai comum, gastando ${fmt(c.cost)} CK para evitar ${t.n}.`)}
 	  else if(c&&(c.kind=='genjutsu-kai'||c.kind=='genjutsu-kai-exact')){o.cur.ck-=c.cost;avoided=true;log(0,`${o.n} escapa com ${c.n}, gastando ${fmt(c.cost)} CK para cancelar o Genjutsu.`)}
-	  else if(c&&c.kind=='genjutsu-escape'){avoided=true;log(0,`${o.n} evita o Genjutsu pelas condições de escape da ficha.`)}
+	  else if(c&&c.kind=='casa-secreta'){avoided=true;o.cur.ck-=c.cost;useHouse(o);log(0,`${o.n} escapa para a Casa Secreta.`)}
+    if(c&&c.kind=='genjutsu-escape'){avoided=true;log(0,`${o.n} evita o Genjutsu pelas condições de escape da ficha.`)}
 	  else if(c&&c.kind=='hiraishin-step-escape'){avoided=true;log(0,`${o.n} percebe o teleporte e interrompe o Segundo Passo com Reação 4 + Velocidade 4.`)}
 	  else if(c&&c.kind=='hiraishin-sense-escape'){avoided=true;log(0,`${o.n} percebe o corte e evita o Selo Hiraishin com sensorial nível 2 + Reação 2.`)}
   else if(c&&c.kind=='air-escape'){avoided=true;log(0,`${o.n} escapa de ${t.n} com voo já ativo.`)}
@@ -290,7 +320,7 @@ function escapeOptions(unit,target,t,damage){
   return escOpts(unit,target,t).filter(c=>(c.cost||0)<=target.cur.ck&&(c.ag||0)<=target.cur.ag&&(c.kind!=='defense'||(c.tech?.def||0)>=damage)&&!/kai|genjutsu/.test(c.kind));
 }
 function takeEscape(target,t,c){
-  target.cur.ck-=c.cost||0;target.cur.ag-=c.ag||0;
+  target.cur.ck-=c.cost||0;target.cur.ag-=c.ag||0;if(c.kind==='casa-secreta')useHouse(target);
   log(0,`${target.n}: ${c.n} contra ${t.n}.`);
 }
 // Segundo alvo de área: usa automaticamente a primeira reação possível.
@@ -299,3 +329,5 @@ function summonEscape(unit,target,t,damage){
   if(!c)return false;
   takeEscape(target,t,c);return true;
 }
+
+function useHouse(u){u.use.casaSecreta=(u.use.casaSecreta||0)+1;u.cd.casaSecreta=2}
