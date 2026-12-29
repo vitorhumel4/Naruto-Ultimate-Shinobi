@@ -1,0 +1,60 @@
+name: Testes do jogo
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Conferir sintaxe
+        run: |
+          falhou=0
+          for f in $(find js -name '*.js'); do
+            node --input-type=module --check < "$f" || { echo "ERRO DE SINTAXE: $f"; falhou=1; }
+          done
+          exit $falhou
+
+      - name: Conferir imports (arquivo trocado, faltando ou antigo)
+        run: |
+          cat > /tmp/imports.mjs <<'FIM'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          let erros = 0;
+          const arquivos = fs.readdirSync('js', {recursive: true}).filter(f => f.endsWith('.js'));
+          for (const nome of arquivos) {
+            const arquivo = path.join('js', nome);
+            const texto = fs.readFileSync(arquivo, 'utf8');
+            for (const [, lista, alvo] of texto.matchAll(/^import\s*\{([^}]*)\}\s*from\s*['"](\.[^'"]+)['"]/gm)) {
+              const destino = path.resolve(path.dirname(arquivo), alvo.split('?')[0]);
+              try {
+                const modulo = await import(pathToFileURL(destino));
+                for (const item of lista.split(',').map(s => s.trim().split(/\s+as\s+/)[0]).filter(Boolean)) {
+                  if (!(item in modulo)) { console.log(`ERRO: ${arquivo} pede "${item}", que não existe em ${alvo}`); erros++; }
+                }
+              } catch (e) { console.log(`ERRO: ${arquivo} não conseguiu carregar ${alvo}: ${e.message}`); erros++; }
+            }
+          }
+          process.exit(erros ? 1 : 0);
+          FIM
+          timeout 60 node /tmp/imports.mjs
+
+      - name: Rodar os smoke tests
+        run: |
+          falhou=0
+          for t in tests/*smoke.mjs; do
+            if timeout 120 node "$t" > /tmp/saida.txt 2>&1; then
+              echo "OK $t"
+            else
+              echo "FALHOU $t"; tail -20 /tmp/saida.txt; falhou=1
+            fi
+          done
+          exit $falhou
