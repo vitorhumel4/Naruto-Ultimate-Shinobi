@@ -1,0 +1,37 @@
+/* Naruto Duelo Shinobi: camada visual opcional.
+   Carregar APOS css/battle-screen.css. Nao altera regras ou fichas. */
+#app.app--battle { --battle-gold:#ffbc69; --battle-edge:rgba(230,126,93,.35); }
+#app.app--battle .battle-screen { gap:clamp(5px,.7vw,10px); }
+#app.app--battle .battle-header { border-bottom:1px solid rgba(244,126,86,.36); background:linear-gradient(90deg,rgba(70,17,20,.22),transparent 50%,rgba(70,17,20,.22)); }
+#app.app--battle .fighter-portrait { border-radius:9px 2px 9px 2px; box-shadow:0 0 16px rgba(239,102,66,.19); }
+#app.app--battle .round-display h1 { color:#ffe3a6; text-shadow:0 0 16px rgba(255,140,51,.45); }
+#app.app--battle .battle-arena { border-color:rgba(255,180,114,.44); box-shadow:inset 0 0 55px rgba(0,0,0,.35),0 8px 28px rgba(0,0,0,.28); }
+#app.app--battle .battle-arena__background { filter:saturate(1.12) contrast(1.04); }
+#app.app--battle .battle-arena__veil { background:linear-gradient(180deg,rgba(6,10,17,.26),transparent 28%,rgba(7,10,16,.12) 65%,rgba(4,7,12,.57)); }
+#app.app--battle .stage-fighter__art { max-width:100%; }
+#app.app--battle .stage-fighter__label { border-color:rgba(255,174,111,.65); }
+#app.app--battle .combat-panel,#app.app--battle .action-dock { border-color:rgba(200,118,95,.35); background:linear-gradient(145deg,rgba(14,18,29,.97),rgba(8,13,23,.96)); }
+#app.app--battle .combat-panel__heading { background:linear-gradient(90deg,rgba(112,33,29,.25),transparent); }
+#app.app--battle .category-tab.is-selected { border-color:#ff9c69; box-shadow:inset 0 -2px 0 #ff9c69,0 0 10px rgba(241,91,63,.12); }
+#app.app--battle .technique-choice.is-selected { border-color:#ff9866; box-shadow:inset 3px 0 #ff9866,0 0 12px rgba(241,91,63,.15); }
+#app.app--battle .confirm-action { background:linear-gradient(110deg,#9a351e,#6d261e); border-color:#f29b63; color:#fff2e1; }
+#app.app--battle .resource-bar { height:clamp(12px,1.55vh,18px); }
+#app.app--battle button:focus-visible { outline:2px solid #ffd28b; outline-offset:2px; }
+#app.app--battle .battle-arena[data-terrain="destroyed"] .battle-arena__background { filter:saturate(.58) contrast(1.15) sepia(.16); }
+#app.app--battle .battle-arena[data-terrain="destroyed"]::after { content:""; position:absolute; z-index:-1; inset:55% 0 0; pointer-events:none; background:linear-gradient(0deg,rgba(54,37,29,.48),transparent); }
+@media (min-width:1000px) and (min-height:650px) {
+ #app.app--battle .battle-screen { grid-template-rows:auto minmax(0,1.4fr) minmax(210px,.9fr) auto; }
+ #app.app--battle .battle-panels { grid-template-columns:minmax(0,.8fr) minmax(0,1.75fr) minmax(0,.75fr); }
+ #app.app--battle .stage-fighter__art { width:clamp(120px,17vw,250px); }
+}
+@media (max-height:480px) and (orientation:landscape) {
+ #app.app--battle .battle-screen { grid-template-rows:auto minmax(0,1fr) minmax(112px,28dvh) auto; }
+ #app.app--battle .resource-bar { height:10px; }
+}
+@media (orientation:portrait) {
+ #app.app--battle .battle-screen { grid-template-rows:auto auto minmax(230px,36dvh) auto auto; }
+ #app.app--battle .stage-fighter__art { width:clamp(72px,25vw,150px); }
+}
+@media (prefers-reduced-motion:reduce) {
+ #app.app--battle *,#app.app--battle *::before,#app.app--battle *::after { animation-duration:.01ms!important; transition-duration:.01ms!important; }
+}
