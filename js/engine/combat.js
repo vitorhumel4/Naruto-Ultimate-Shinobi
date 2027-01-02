@@ -55,7 +55,7 @@ export function escOpts(f,o,t){
     list.push({n:'Casa Secreta',cost:10000,kind:'casa-secreta'});
   return list;
 }
-function baseEsc(f,o,t){if(o.distracted){o.distracted=0;log(0,`${o.n} está distraído pelos corvos e não consegue reagir.`);return[]}const r=[],a=attackPowerAgainst(f,o,t),cost=Math.max(1000,Math.round(a*.03)),agc=Math.max(2000,Math.round(a*.03)),rastro=rastroEscapeActive(f,t),rastroReady=!rastro||rastroEscapeReady(f,o,t),escapePrerequisitesMet=(!t.escapeRequiresSensor||canSense(o,t.escapeSensorLevel||1,f))&&reactionOf(o)>=Math.max(t.escapeMinReaction||0,rastro?2:0)&&rastroReady;
+function baseEsc(f,o,t){if(o.distracted){o.distracted=0;log(0,`${o.n} está distraído pelos corvos e não consegue reagir.`);return[]}const r=[],a=attackPowerAgainst(f,o,t),cost=Math.max(1000,Math.round(a*.03)),agc=Math.max(2000,Math.round((f.isSummon?Math.min(a,1e6):a)*.03)),crows=!f.isSummon&&f.key.startsWith('itachi')&&activeSummonsOf(S.G,f).some(u=>u.key==='itachi_crow'),rastro=rastroEscapeActive(f,t),rastroReady=!rastro||rastroEscapeReady(f,o,t),escapePrerequisitesMet=(!t.escapeRequiresSensor||canSense(o,t.escapeSensorLevel||1,f))&&reactionOf(o)>=Math.max(t.escapeMinReaction||0,rastro||crows?2:0)&&rastroReady;
  if(t.sealFourSymbolsFinish)return r;
 	 const perceived=canPerceive(f,o,t),hiraishin=perceived&&rastroReady?hiraishinOption(o,t):null;if(hiraishin)r.push(hiraishin);
 	 if(o.on.surprised)return r;
@@ -114,7 +114,6 @@ export function attack(f,o,t){
   if(o.decoys>0&&(t.maxTargets||1)===1){o.decoys--;f.cur.ck-=t.ck?cst(f,t,'ck'):0;f.cur.ag-=t.ag?cst(f,t,'ag'):0;f.atk=1;log(0,`O clone de ${o.n} intercepta ${t.n}.`);f.senjAtk=0;S.render();S.schedule(()=>{if(!chk())S.endTurn()},700);return}
   resolveHit(f,o,t);f.senjAtk=0;
   // Casa Caiu: o sapo cai e é desinvocado (1 turno de recarga).
-  if(t.paralyze&&o.cur.hp>0){o.controlled=Math.max(o.controlled||0,t.paralyze);o.controlDamage=0}
   if(t.id==='casaCaiu'){const u=activeSummonsOf(S.G,f).find(x=>x.key===t.requiresSummon);if(u)dismissSummonWithCooldown(S.G,f,u,1)}if(f.on)delete f.on.crowLocate}
 function resolveHit(f,o,t){const G=S.G;if(t.fromCrowSummon&&isFlying(positionOf(G,o))&&!isFlying(positionOf(G,f.isSummon?f.owner:f))){log(0,`${o.n} está voando e não pode ser alcançado pelo Corvo de Itachi.`);return}if(t.nailsParalysis&&(o.nailsImmunityTurns||0)>0){log(0,`${o.n} está imune à Paralisia dos Pregos; ${t.n} não causa dano nem consome recursos.`);return}const completesHiraishinStep=!!(f.hiraishinFollowup&&t.t=='atk'&&!t.hiraishinStep);if(completesHiraishinStep){f.hiraishinFollowup=false;log(0,`${f.n} conclui o Segundo Passo com ${t.n}.`)}rememberObservedElementalTechnique(f,o,t,cst(f,t,'ck'));G.lastTech=t;G.lastFrom=f;markVisualEvent(G,t.genjutsu?'genjutsu':'attack',f,o,t);for(const k of['ck','ag','hp'])if(t[k])f.cur[k]-=cst(f,t,k);
  if(t.consumeHiraishinKunaiOnUse){f.hiraishinPocket=Math.max(0,(f.hiraishinPocket||0)-1);log(0,`${f.n} consome 1 Kunai Hiraishin; ${f.hiraishinPocket} restam no bolso.`)}
@@ -162,6 +161,7 @@ function resolveHit(f,o,t){const G=S.G;if(t.fromCrowSummon&&isFlying(positionOf(
   else log(0,`Sem dano: ATK ${fmt(power)} não supera DEF ${fmt(d)}.`);
   if(hitLanded&&CH[f.key].prideOfProdigy&&f.prideTriggeredTurn!==f.turns){f.prideTriggeredTurn=f.turns;if(Math.random()<.2){const bonus=Math.floor(damageDealt*.25);defender.cur.hp-=bonus;visualDamage+=bonus;log(0,`Orgulho do Prodígio: Sasuke converte seu acerto em ${fmt(bonus)} de dano adicional ao HP (25% do dano mitigado).`)}}
 	  if(hitLanded&&t.markHiraishinOnHit&&applyHiraishinMark(f,defender,true))markVisualEvent(G,'impact',f,defender,t);
+  if(t.paralyze&&(hitLanded||!at)&&defender.cur.hp>0){defender.controlled=Math.max(defender.controlled||0,t.paralyze);defender.controlDamage=0}
   if(t.controlledTurns&&(hitLanded||!at)&&defender.cur.hp>0){defender.controlled=Math.max(defender.controlled,t.controlledTurns);if(t.mentalControl)defender.mentalControlTurns=Math.max(defender.mentalControlTurns||0,t.controlledTurns);defender.immobilizedThisTurn=true;defender.controlDamage=t.controlDamage||0;if(t.nailsParalysis){defender.nailsImmunityTurns=Math.max(defender.nailsImmunityTurns||0,t.paralysisImmunityTurns||0);log(0,`${defender.n} fica imobilizado por ${t.controlledTurns} turno e imune à técnica Paralisia dos Pregos por ${defender.nailsImmunityTurns} turnos.`)}else log(0,`${defender.n} fica incapacitado por ${t.controlledTurns} turnos; só poderá usar técnicas instantâneas ou sem selos se a ficha permitir.`)}markVisualEvent(G,hitLanded?'damage':'blocked',f,defender,t,visualDamage);
  };
  const res=c=>{G.pend=null;let avoided=false;
@@ -261,6 +261,7 @@ export function areaHit(f,unit,t){
   // Segundo inimigo no 2x2: reage por conta própria (evasiva ou defesa).
   if(!unit.isSummon&&summonEscape(f,unit,t,damage))return 0;
   unit.cur.hp-=damage;
+  const stun=t.paralyze||t.controlledTurns;if(stun&&unit.cur.hp>0&&(damage||!t.atk))unit.controlled=Math.max(unit.controlled||0,stun);
   log(0,`${t.n} também atinge ${unit.n}${damage?`: ${fmt(damage)} de dano`:', sem dano'}.`);
   reapSummons(S.G);
   return damage;

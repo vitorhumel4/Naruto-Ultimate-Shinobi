@@ -185,6 +185,6 @@ export function aiTurn(f,o){
   schedule(()=>{if(chosen&&!G.over){const unit=activeSummonsOf(G,o)[0];
     // Mira a invocação se puder derrubá-la; senão, divide os golpes entre ela e o dono.
     const power=unit?attackPowerAgainst(f,unit,chosen):0,aim=unit&&canHitSize(unit,chosen)&&power>unit.mx.def&&(power>=unit.cur.hp||Math.random()<.5);
-    if(!aim||!attackSummon(f,unit,chosen)){attack(f,o,chosen);const mate=G.duo&&(chosen.ilimitado||(chosen.maxTargets??1)>1)&&G.duo.units.find(u=>u.duoTeam===o.duoTeam&&u!==o&&u.cur.hp>0);if(mate)areaHit(f,mate,chosen);if(unit&&(chosen.ilimitado||(chosen.maxTargets??1)>1))areaHit(f,unit,chosen)}}else{log(0,`${f.n} encerra o turno.`);S.render();schedule(()=>{if(!G.over)endTurn()},600)}},700)
+    if(!aim||!attackSummon(f,unit,chosen)){attack(f,o,chosen);const mate=G.duo&&(chosen.ilimitado||(chosen.maxTargets??1)>1)&&G.duo.units.find(u=>u.duoTeam===o.duoTeam&&u!==o&&u.cur.hp>0);if(mate){areaHit(f,mate,chosen);for(const u of activeSummonsOf(G,mate))if(u!==unit)areaHit(f,u,chosen)}if(unit&&(chosen.ilimitado||(chosen.maxTargets??1)>1))areaHit(f,unit,chosen)}}else{log(0,`${f.n} encerra o turno.`);S.render();schedule(()=>{if(!G.over)endTurn()},600)}},700)
 }
 S.continueTurn=()=>{if(S.G&&!S.G.over){const f=cur();aiTurn(f,opp(f))}};

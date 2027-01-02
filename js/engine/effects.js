@@ -12,9 +12,13 @@ import {recordAdaptiveMatch} from './ai-adaptive.js';
 import {markVisualEvent} from './visual-events.js';
 import {advanceArenaCycle} from './arena.js';
 export function setMode(f,id,on,durationOverride){const b=MOD[id].b,s=on?1:-1;
- for(const k in b){f.mx[k]+=s*b[k];if(k!='atk'&&k!='def'){if(on)f.cur[k]+=b[k];else f.cur[k]=Math.min(f.cur[k],f.mx[k])}}
+ // Formas Bijū substituem ATK/DEF; a base fica em f.ovr. Só uma forma por vez.
+ const set=MOD[id].set;
+ if(set){if(on){for(const k in f.on)if(k!==id&&MOD[k]?.set)delete f.on[k];f.ovr=f.ovr||{atk:f.mx.atk,def:f.mx.def};f.mx.atk=f.mx.def=set}
+  else if(f.ovr){Object.assign(f.mx,f.ovr);delete f.ovr}}
+ for(const k in b){const box=f.ovr&&(k=='atk'||k=='def')?f.ovr:f.mx;box[k]+=s*b[k];if(k!='atk'&&k!='def'){if(on)f.cur[k]+=b[k];else f.cur[k]=Math.min(f.cur[k],f.mx[k])}}
  if(on)f.on[id]=durationOverride??MOD[id].t??99;else delete f.on[id]}
-export function off(f,id){if(MOD[id]){setMode(f,id,0);if(id=='sabio'){f.cd.sabio=Math.max(f.cd.sabio||0,(MOD[id].cooldown||0)+1);if(f.on.sensorSabio){delete f.on.sensorSabio;log(0,`${f.n} desativa Sensor Sábio junto com o Modo Sábio.`)}}}else if(id=='sus')f.sus=0;else{delete f.on[id];if(id=='mang'&&f.sus)f.sus=0}}
+export function off(f,id){if(MOD[id]){setMode(f,id,0);if(id=='kyuMinato')for(const k in f.on)if(MOD[k]?.set)setMode(f,k,0);if(id=='sabio'){f.cd.sabio=Math.max(f.cd.sabio||0,(MOD[id].cooldown||0)+1);if(f.on.sensorSabio){delete f.on.sensorSabio;log(0,`${f.n} desativa Sensor Sábio junto com o Modo Sábio.`)}}}else if(id=='sus')f.sus=0;else{delete f.on[id];if(id=='mang'&&f.sus)f.sus=0}}
 export function act(f,t,o){if(t.fx){if(why(f,o,t)||f.cd[t.id]>0)return;const G=S.G;
   for(const k of ['ck','ag'])if(t[k])f.cur[k]-=cst(f,t,k);
   f.use[t.id]=(f.use[t.id]||0)+1;if(t.cd)f.cd[t.id]=t.cd+1;

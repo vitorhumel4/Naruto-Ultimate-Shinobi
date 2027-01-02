@@ -7,4 +7,4 @@ export const MOD={
  adam:{n:'Punho Adamantino',b:{atk:3e5},up:{ck:5000}},
  sel1:{n:'Selo Amaldiçoado Nv.1',b:{atk:5e4,def:5e4,ag:5e4,ck:5e4},vel:1,up:{hp:1500,ck:1500}},
  forca:{n:'Força Sobre-Humana',b:{atk:5e4,def:5e4},up:{ck:1000}}};
-export const SUS=[0,{n:'Costela',d:25e4,a:2e5,ck:5000,up:{hp:1000,ck:1000},immuneElements:['fire']},{n:'Esqueleto',d:45e4,a:45e4,ck:15000,up:{hp:2000,ck:2000},immuneElements:['fire']},{n:'Parcialmente Completo',d:75e4,a:75e4,ck:20000,up:{hp:5000,ck:5000},immuneElements:['fire']},{n:'Corpo Completo',d:85e4,a:85e4,ck:25000,up:{hp:7000,ck:7000}},{n:'Corpo Completo c/ Armadura',d:1e6,a:1e6,ck:30000,up:{hp:9000,ck:9000}}];
+export const SUS=[0,{n:'Costela',d:25e4,a:2e5,ck:5000,up:{hp:1000,ck:1000},immuneElements:['fire']},{n:'Esqueleto',d:45e4,a:45e4,ck:15000,up:{hp:2000,ck:2000},immuneElements:['fire']},{n:'Parcialmente Completo',d:75e4,a:75e4,ck:20000,up:{hp:5000,ck:5000},immuneElements:['fire']},{n:'Corpo Completo',d:85e4,a:85e4,ck:25000,up:{hp:7000,ck:7000},immuneElements:['fire']},{n:'Corpo Completo c/ Armadura',d:1e6,a:1e6,ck:30000,up:{hp:9000,ck:9000},immuneElements:['fire']}];

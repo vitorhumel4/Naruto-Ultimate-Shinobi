@@ -1,6 +1,7 @@
 import {MOD} from './modes.js';
 const b=MOD.kyu.b;
 MOD.kyuMinato={n:'Modo Kurama (Minato)',power:3,b,vel:6,react:6};
+MOD.kyu.immuneElements=['fire'];MOD.kyuMinato.immuneElements=['fire'];
 MOD.flashDourado={n:'Flash Amarelo Dourado',b:{},vel:6,t:1,cooldown:1};
 const atk=(id,n,rk,extra)=>({id,n,rk,t:'atk',...extra});
 const K=Object.freeze(['kyuMinato']);
@@ -19,12 +20,12 @@ export const MINATO_NEW={
  ],
  full:[
   atk('superRasengan','Super Rasengan Supergigante','SS',{ck:70000,atk:725000,range:'short',maxTargets:10,tg:10,esc:['v1']}),
-  atk('balanco','Balanço Destrutivo','S',{ag:20000,atk:300000,range:'medium',maxTargets:15,tg:15,cd:2,esc:['v5','air'],requiresActive:K})
+  atk('balanco','Balanço Destrutivo','S',{ag:20000,atk:f=>300000+f.mx.atk,range:'medium',maxTargets:15,tg:15,cd:2,esc:['v5','air'],requiresActive:K})
  ]
 };
 const S=['sabio'];
 MOD.overdrive={n:'Overdrive',b:{},up:{ck:1000}};
-const bij=(id,n,v,up)=>{const extra=Math.max(0,v-600000);MOD[id]={n,power:3,b:{atk:extra,def:extra},up:{ck:up}};return{id,n,rk:'SSS',t:'mode',ck:id==='modoBiju'?50000:15000,requiresActive:K}};
+const bij=(id,n,v,up)=>{MOD[id]={n,power:3,b:{},set:v,up:{ck:up}};return{id,n,rk:'SSS',t:'mode',persistentDefense:true,defenseLayer:'external',guardDef:v,ck:id==='modoBiju'?50000:15000,requiresActive:K}};
 const fx=(id,n,rk,extra)=>({id,n,rk,t:'fx',fx:id,...extra});
 MINATO_NEW.hokage.push(
  fx('transferencia','Transferência de Chakra (ao parceiro, 2x2)','A',{ck:10000,cd:1}),
@@ -38,7 +39,7 @@ MINATO_NEW.full.push(
  {id:'olharSabio',n:'Olhar Sábio',rk:'SS',t:'flag',ck:2000,sensorLevel:1,max:2,requiresActive:S},
  fx('clonesDistracao','Clones das Sombras: Distração','A',{ag:1000}),
  fx('recuperacao','Recuperação de Vitalidade (parceiro, 2x2)','SSS',{ck:20000,cd:0,requiresActive:K}),
- atk('kataImpulso','Kata do Sapo: Impulso','S',{ck:5000,ag:5000,atk:f=>f.mx.atk,range:'long',cd:0,esc:['cint'],requiresActive:S}),
+ atk('kataImpulso','Kata do Sapo: Impulso','S',{ck:5000,ag:5000,atk:f=>f.mx.atk,range:'long',cd:0,esc:['v5'],requiresActive:S}),
  atk('revolverSapo','Estilo Vento: Revólver de Sapo','SS',{ck:40000,atk:300000,range:'medium',maxTargets:30,tg:30,esc:['air'],requiresSummon:'gamabunta'}),
  atk('comboRajin','Combo da Besta: Rajin (paralisa)','SS',{ck:10000,atk:0,range:'long',maxTargets:10,tg:10,paralyze:1,esc:[],requiresActive:K}),
  atk('comboRasengan','Combo da Besta: Rasengan','SS',{ck:20000,atk:500000,range:'short',maxTargets:10,tg:10,max:3,needsImmobile:true,esc:['cint'],requiresActive:K}));

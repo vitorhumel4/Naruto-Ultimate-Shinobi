@@ -119,7 +119,8 @@ function categoryFor(t) {
   if (t.t === 'guard') return 'defensive';
   if (t.genjutsu || t.controlledTurns || t.supplementary) return 'supplementary';
   if (ACTIVATION_TYPES.has(t.t)) return 'activations';
-  if (t.t === 'atk' || t.t === 'disc') return 'offensive';
+  if (t.t === 'disc' || (t.t === 'atk' && !t.atk && !t.hitKill && !t.sealFourSymbolsFinish)) return 'supplementary';
+  if (t.t === 'atk') return 'offensive';
   return 'other';
 }
 
